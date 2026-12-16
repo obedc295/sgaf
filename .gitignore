@@ -1,0 +1,42 @@
+# === Secretos y entorno ===
+.env
+.env.*
+!.env.example
+
+# === Dependencias ===
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# === Bases de datos y respaldos ===
+*.db
+*.sqlite
+*.sqlite3
+backups/
+dump*.sql
+*.sql.gz
+
+# === Datos sensibles y operativos (nunca se versionan) ===
+datos_reales/
+recibos/
+comprobantes/
+documentos_privados/
+
+# === Documentación interna del agente (no se publica en Git) ===
+AGENTS.md
+docs/
+prompts/
+
+# === Temporales, sistema e IDE ===
+*.log
+.DS_Store
+.idea/
+.vscode/
+dist/
+build/
+.coverage
+htmlcov/
+.pytest_cache/
