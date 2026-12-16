@@ -1,0 +1,7 @@
+# Dependencias de desarrollo y pruebas. Instalar: .venv/bin/pip install -r backend/requirements-dev.txt
+-r requirements.txt
+pytest==9.2.0
+ruff==0.17.7
+mypy==2.5.0
+types-PyYAML==6.0.12.20261216
+pyyaml==6.0.5
