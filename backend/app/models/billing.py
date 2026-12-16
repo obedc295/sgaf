@@ -1,0 +1,140 @@
+"""Recaudación: ingresos, recibos y mensualidades (RF-05, RF-06, RF-07).
+
+Reglas: dinero en numeric, sin pagos parciales (la mensualidad se cubre
+entera), anulación con motivo en lugar de borrado, correlativo por junta.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Integer,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base
+
+
+class Ingreso(Base):
+    __tablename__ = "ingresos"
+    __table_args__ = (
+        # Objetivo de FKs compuestas (id_ingreso, junta_id):
+        UniqueConstraint("id_ingreso", "junta_id", name="uq_ingresos_id_ingreso_junta"),
+        ForeignKeyConstraint(
+            ["id_pegue", "junta_id"],
+            ["pegues.id_pegue", "pegues.junta_id"],
+            name="fk_ingresos_id_pegue_pegues",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["creado_por", "junta_id"],
+            ["usuarios_juntas.id_usuario", "usuarios_juntas.junta_id"],
+            name="fk_ingresos_creado_por_usuarios_juntas",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["anulado_por", "junta_id"],
+            ["usuarios_juntas.id_usuario", "usuarios_juntas.junta_id"],
+            name="fk_ingresos_anulado_por_usuarios_juntas",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("monto > 0", name="monto_positivo"),
+    )
+
+    id_ingreso: Mapped[int] = mapped_column(Integer, primary_key=True)
+    junta_id: Mapped[int] = mapped_column(
+        ForeignKey("juntas.id_junta", ondelete="RESTRICT"), nullable=False
+    )
+    id_concepto: Mapped[int] = mapped_column(
+        ForeignKey("conceptos.id_concepto", ondelete="RESTRICT"), nullable=False
+    )
+    id_pegue: Mapped[int | None] = mapped_column(Integer)
+    nombre_pagador: Mapped[str] = mapped_column(Text, nullable=False)
+    monto: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    fecha: Mapped[date] = mapped_column(Date, nullable=False)
+    descripcion: Mapped[str | None] = mapped_column(Text)
+    anulado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    anulado_por: Mapped[int | None] = mapped_column(Integer)
+    motivo_anulacion: Mapped[str | None] = mapped_column(Text)
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    creado_por: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class Recibo(Base):
+    __tablename__ = "recibos"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["id_ingreso", "junta_id"],
+            ["ingresos.id_ingreso", "ingresos.junta_id"],
+            name="fk_recibos_id_ingreso_ingresos",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["creado_por", "junta_id"],
+            ["usuarios_juntas.id_usuario", "usuarios_juntas.junta_id"],
+            name="fk_recibos_creado_por_usuarios_juntas",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("junta_id", "id_ingreso", name="uq_recibos_junta_id_ingreso"),
+        UniqueConstraint("junta_id", "numero", name="uq_recibos_junta_numero"),
+    )
+
+    id_recibo: Mapped[int] = mapped_column(Integer, primary_key=True)
+    junta_id: Mapped[int] = mapped_column(
+        ForeignKey("juntas.id_junta", ondelete="RESTRICT"), nullable=False
+    )
+    id_ingreso: Mapped[int] = mapped_column(Integer, nullable=False)
+    numero: Mapped[int] = mapped_column(Integer, nullable=False)
+    fecha_emision: Mapped[date] = mapped_column(Date, nullable=False)
+    archivo_url: Mapped[str | None] = mapped_column(Text)
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    creado_por: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class Mensualidad(Base):
+    __tablename__ = "mensualidades"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["id_pegue", "junta_id"],
+            ["pegues.id_pegue", "pegues.junta_id"],
+            name="fk_mensualidades_id_pegue_pegues",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["id_ingreso", "junta_id"],
+            ["ingresos.id_ingreso", "ingresos.junta_id"],
+            name="fk_mensualidades_id_ingreso_ingresos",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("junta_id", "id_pegue", "anio", "mes", name="uq_mensualidades_periodo"),
+        CheckConstraint("mes >= 1 AND mes <= 12", name="mes_rango"),
+        CheckConstraint("monto >= 0", name="monto_no_negativo"),
+    )
+
+    id_mensualidad: Mapped[int] = mapped_column(Integer, primary_key=True)
+    junta_id: Mapped[int] = mapped_column(
+        ForeignKey("juntas.id_junta", ondelete="RESTRICT"), nullable=False
+    )
+    id_pegue: Mapped[int] = mapped_column(Integer, nullable=False)
+    anio: Mapped[int] = mapped_column(Integer, nullable=False)
+    mes: Mapped[int] = mapped_column(Integer, nullable=False)
+    monto: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    id_ingreso: Mapped[int | None] = mapped_column(Integer)
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
