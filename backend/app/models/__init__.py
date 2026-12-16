@@ -7,7 +7,7 @@ from app.models.catalogs import Concepto, EstadoPegue, TipoComprobante, TipoDocu
 from app.models.documents import Documento
 from app.models.expenses import ComprobanteEgreso, Egreso
 from app.models.finance import CierreMensual, Conciliacion, Configuracion, Correlativo
-from app.models.identity import Junta, Permiso, Rol, RolPermiso, Usuario, UsuarioJunta
+from app.models.identity import Junta, Permiso, Rol, RolPermiso, Sesion, Usuario, UsuarioJunta
 from app.models.organization import (
     Corte,
     Lugar,
@@ -41,6 +41,7 @@ __all__ = [
     "Recibo",
     "Rol",
     "RolPermiso",
+    "Sesion",
     "Tarifa",
     "TareaConexion",
     "TipoComprobante",

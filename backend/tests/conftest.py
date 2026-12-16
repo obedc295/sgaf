@@ -27,6 +27,10 @@ BASE_TEST = "sgaf_pytest"
 ADMIN_URL = "postgresql+psycopg://sgaf:sgaf_local_dev@localhost:5433/postgres"
 URL_TEST = f"postgresql+psycopg://sgaf:sgaf_local_dev@localhost:5433/{BASE_TEST}"
 
+# Fija la URL de pruebas desde el arranque: la app (motor perezoso) y las
+# migraciones siempre apuntan a la base de pruebas durante pytest.
+os.environ["DATABASE_URL"] = URL_TEST
+
 
 def _crear_base(nombre: str) -> None:
     engine = create_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
@@ -61,6 +65,9 @@ def url_base() -> Iterator[str]:
     _crear_base(BASE_TEST)
     _alembic("upgrade", URL_TEST)
     yield URL_TEST
+    from app.core.db import liberar_engine
+
+    liberar_engine()  # el motor de la app no debe retener la base
     _eliminar_base(BASE_TEST)
 
 

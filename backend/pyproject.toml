@@ -9,6 +9,9 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 # Archivos generados por Alembic: líneas densas de FK/DDL.
 "migrations/**" = ["E501"]
+# FastAPI: Depends() en valores por defecto es el patrón canónico del framework.
+"app/api/**" = ["B008"]
+"app/core/deps.py" = ["B008"]
 
 [tool.mypy]
 python_version = "3.14"

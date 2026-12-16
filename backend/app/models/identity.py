@@ -14,6 +14,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     Text,
     UniqueConstraint,
@@ -114,3 +115,31 @@ class UsuarioJunta(Base):
     id_persona: Mapped[int | None] = mapped_column(Integer)
     estado: Mapped[str] = mapped_column(Text, nullable=False, default="ACTIVA")
     fecha_incorporacion: Mapped[date] = mapped_column(Date, nullable=False)
+
+
+class Sesion(Base):
+    """Sesión de autenticación server-side (D-028).
+
+    El token opaco nunca se guarda: solo su hash SHA-256. La junta activa se
+    resuelve aquí, en el servidor (D-030), nunca desde el navegador.
+    """
+
+    __tablename__ = "sesiones"
+    __table_args__ = (
+        Index("uq_sesiones_token_hash", "token_hash", unique=True),
+        Index("ix_sesiones_id_usuario", "id_usuario"),
+    )
+
+    id_sesion: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id_usuario: Mapped[int] = mapped_column(
+        ForeignKey("usuarios.id_usuario", ondelete="RESTRICT"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    junta_activa_id: Mapped[int | None] = mapped_column(
+        ForeignKey("juntas.id_junta", ondelete="RESTRICT")
+    )
+    creada_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expira_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    cerrada_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

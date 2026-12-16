@@ -34,6 +34,7 @@ TABLAS_ESPERADAS = {
     "recibos",
     "roles",
     "roles_permisos",
+    "sesiones",
     "tareas_conexion",
     "tarifas",
     "tipos_comprobante",
@@ -44,6 +45,8 @@ TABLAS_ESPERADAS = {
 }
 
 # Excepciones justificadas (D-025): catálogos globales, juntas y cuenta global.
+# `sesiones` es infraestructura de autenticación (D-028): junta activa en
+# `junta_activa_id`, sin columna `junta_id`.
 SIN_JUNTA_ID = {
     "alembic_version",
     "conceptos",
@@ -52,6 +55,7 @@ SIN_JUNTA_ID = {
     "permisos",
     "roles",
     "roles_permisos",
+    "sesiones",
     "tipos_comprobante",
     "tipos_documento",
     "usuarios",
@@ -121,6 +125,7 @@ def test_migracion_es_reversible_downgrade_upgrade() -> None:
     """Roundtrip en base aislada: upgrade → downgrade → upgrade."""
     nombre = "sgaf_pytest_roundtrip"
     url = f"postgresql+psycopg://sgaf:sgaf_local_dev@localhost:5433/{nombre}"
+    url_anterior = os.environ.get("DATABASE_URL")
     _crear_base(nombre)
     try:
         _alembic("upgrade", url)
@@ -140,4 +145,5 @@ def test_migracion_es_reversible_downgrade_upgrade() -> None:
         assert n == len(TABLAS_ESPERADAS) + 1  # + alembic_version
     finally:
         _eliminar_base(nombre)
-        os.environ["DATABASE_URL"] = "postgresql+psycopg://sgaf:sgaf_local_dev@localhost:5433/sgaf"
+        if url_anterior is not None:
+            os.environ["DATABASE_URL"] = url_anterior

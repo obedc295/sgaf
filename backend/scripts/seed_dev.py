@@ -6,14 +6,16 @@ Uso (con migraciones aplicadas):
 
 Crea: junta de demostración, roles, permisos, asignación de permisos a roles,
 catálogos operativos iniciales (informe 6.6.1) y correlativo RECIBO de la junta.
-NO crea usuarios con contraseñas ni datos de personas reales.
-NO inserta configuración de mora (D-011 pendiente de confirmar).
+Si la variable SGAF_DEV_PASSWORD está definida (solo entorno local), crea el
+usuario de desarrollo `tesoreria` con membresía TESORERIA en la junta demo.
+NO inserta personas reales ni configuración de mora (D-011 pendiente).
 """
 
 from __future__ import annotations
 
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -34,6 +36,8 @@ from app.models import (  # noqa: E402
     RolPermiso,
     TipoComprobante,
     TipoDocumento,
+    Usuario,
+    UsuarioJunta,
 )
 
 
@@ -218,6 +222,34 @@ def sembrar(session: Session) -> dict[str, int]:
     if corr is None:
         session.add(Correlativo(junta_id=junta.id_junta, serie="RECIBO", ultimo_numero=0))
         conteos["correlativos"] = 1
+
+    # Usuario de desarrollo local (solo con SGAF_DEV_PASSWORD; nunca en prod)
+    password_dev = os.environ.get("SGAF_DEV_PASSWORD")
+    if password_dev:
+        usuario_existente = session.scalar(
+            select(Usuario).where(Usuario.nombre_usuario == "tesoreria")
+        )
+        if usuario_existente is None:
+            from app.core.security import hash_password
+
+            usuario = Usuario(
+                nombre_usuario="tesoreria",
+                password_hash=hash_password(password_dev),
+                activo=True,
+            )
+            session.add(usuario)
+            session.flush()
+            session.add(
+                UsuarioJunta(
+                    junta_id=junta.id_junta,
+                    id_usuario=usuario.id_usuario,
+                    id_rol=roles["TESORERIA"].id_rol,
+                    id_persona=None,
+                    estado="ACTIVA",
+                    fecha_incorporacion=date(2026, 1, 1),
+                )
+            )
+            conteos["usuarios"] = 1
 
     session.commit()
     return conteos
