@@ -5,9 +5,14 @@ import { SelectorJuntaPage } from '../features/auth/SelectorJuntaPage'
 import { ShellLayout } from '../features/shell/ShellLayout'
 import { InicioPage } from '../features/inicio/InicioPage'
 import { VistaSeccion } from '../features/comun/VistaSeccion'
+import { RutaPermiso } from '../features/comun/RutaPermiso'
+import { AbonadosPage } from '../features/abonados/paginas/AbonadosPage'
+import { AbonadoFichaPage } from '../features/abonados/paginas/AbonadoFichaPage'
+import { ConexionPage } from '../features/abonados/paginas/ConexionPage'
 import { SECCIONES } from '../lib/permisos'
 
-const seccionesSinInicio = SECCIONES.filter((s) => s.ruta !== '/')
+// El listado de abonados (Fase 06) tiene sus propias rutas más abajo.
+const seccionesPendientes = SECCIONES.filter((s) => s.ruta !== '/' && s.ruta !== '/abonados')
 
 export function Router() {
   return (
@@ -18,7 +23,31 @@ export function Router() {
           <Route path="/seleccionar-junta" element={<SelectorJuntaPage />} />
           <Route element={<ShellLayout />}>
             <Route path="/" element={<InicioPage />} />
-            {seccionesSinInicio.map((s) => (
+            <Route
+              path="/abonados"
+              element={
+                <RutaPermiso codigo="ver_abonados_conexiones">
+                  <AbonadosPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/abonados/:id"
+              element={
+                <RutaPermiso codigo="ver_abonados_conexiones">
+                  <AbonadoFichaPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/conexiones/:id"
+              element={
+                <RutaPermiso codigo="ver_abonados_conexiones">
+                  <ConexionPage />
+                </RutaPermiso>
+              }
+            />
+            {seccionesPendientes.map((s) => (
               <Route key={s.ruta} path={s.ruta} element={<VistaSeccion seccion={s} />} />
             ))}
           </Route>

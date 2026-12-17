@@ -120,7 +120,8 @@ class Pegue(Base):
     id_estado_pegue: Mapped[int] = mapped_column(
         ForeignKey("estados_pegue.id_estado_pegue", ondelete="RESTRICT"), nullable=False
     )
-    num_personas: Mapped[int] = mapped_column(Integer, nullable=False)
+    # NULL = sin número registrado aún (CU-02 2e; el alta lo exige en la app).
+    num_personas: Mapped[int | None] = mapped_column(Integer)
     costo_conexion: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     fecha_instalacion: Mapped[date | None] = mapped_column(Date)
     creado_en: Mapped[datetime] = mapped_column(

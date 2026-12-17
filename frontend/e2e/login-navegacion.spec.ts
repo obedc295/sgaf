@@ -28,10 +28,10 @@ test.describe('login, navegación y logout', () => {
     // Tesorería: no debe ver Administración ni Contabilidad (permisos)
     await expect(nav.getByRole('link', { name: 'Administración' })).toHaveCount(0)
 
-    // Navegación a una sección con vista base
+    // Navegación al listado real de abonados (Fase 06)
     await nav.getByRole('link', { name: 'Abonados y conexiones' }).click()
     await expect(page.getByRole('heading', { name: 'Abonados y conexiones' })).toBeVisible()
-    await expect(page.getByText(/Fase 06/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Nuevo abonado' })).toBeVisible()
     await expect(page).toHaveURL(/\/abonados$/)
 
     await nav.getByRole('link', { name: 'Cobros y recibos' }).click()

@@ -1,0 +1,108 @@
+/**
+ * Acceso HTTP al padrón (CU-02): una función por endpoint. Solo traduce
+ * parámetros a URLs y delega en el cliente `lib/api` (token y errores).
+ */
+
+import { api } from '../../lib/api'
+import type {
+  AbonadoDetalle,
+  AbonadoListado,
+  ConexionDetalle,
+  EstadoConexion,
+  FiltrosPadron,
+  ListadoConexiones,
+  Lugar,
+  PersonaListado,
+} from './tipos'
+
+function consulta(filtros: FiltrosPadron): string {
+  const p = new URLSearchParams()
+  if (filtros.q) p.set('q', filtros.q)
+  if (filtros.estado) p.set('estado', filtros.estado)
+  if (filtros.id_lugar) p.set('id_lugar', String(filtros.id_lugar))
+  if (filtros.sin_personas) p.set('sin_personas', 'true')
+  if (filtros.cortado) p.set('cortado', 'true')
+  if (filtros.pagina) p.set('pagina', String(filtros.pagina))
+  if (filtros.por_pagina) p.set('por_pagina', String(filtros.por_pagina))
+  const texto = p.toString()
+  return texto ? `?${texto}` : ''
+}
+
+export function listarAbonados(filtros: FiltrosPadron): Promise<AbonadoListado> {
+  return api<AbonadoListado>(`/api/abonados${consulta(filtros)}`)
+}
+
+export function verAbonado(idPersona: number): Promise<AbonadoDetalle> {
+  return api<AbonadoDetalle>(`/api/abonados/${idPersona}`)
+}
+
+export function crearAbonado(datos: unknown): Promise<AbonadoDetalle> {
+  return api<AbonadoDetalle>('/api/abonados', { metodo: 'POST', cuerpo: datos })
+}
+
+export function modificarAbonado(
+  idPersona: number,
+  datos: unknown,
+): Promise<AbonadoDetalle> {
+  return api<AbonadoDetalle>(`/api/abonados/${idPersona}`, { metodo: 'PATCH', cuerpo: datos })
+}
+
+export function listarConexiones(filtros: FiltrosPadron): Promise<ListadoConexiones> {
+  return api<ListadoConexiones>(`/api/conexiones${consulta(filtros)}`)
+}
+
+export function verConexion(idPegue: number): Promise<ConexionDetalle> {
+  return api<ConexionDetalle>(`/api/conexiones/${idPegue}`)
+}
+
+export function crearConexion(datos: unknown): Promise<ConexionDetalle> {
+  return api<ConexionDetalle>('/api/conexiones', { metodo: 'POST', cuerpo: datos })
+}
+
+export function modificarConexion(
+  idPegue: number,
+  datos: unknown,
+): Promise<ConexionDetalle> {
+  return api<ConexionDetalle>(`/api/conexiones/${idPegue}`, { metodo: 'PATCH', cuerpo: datos })
+}
+
+export function cambiarTitular(idPegue: number, datos: unknown): Promise<ConexionDetalle> {
+  return api<ConexionDetalle>(`/api/conexiones/${idPegue}/titular`, {
+    metodo: 'POST',
+    cuerpo: datos,
+  })
+}
+
+export function registrarCorte(idPegue: number, datos: unknown): Promise<ConexionDetalle> {
+  return api<ConexionDetalle>(`/api/conexiones/${idPegue}/corte`, {
+    metodo: 'POST',
+    cuerpo: datos,
+  })
+}
+
+export function registrarReconexion(
+  idPegue: number,
+  datos: unknown,
+): Promise<ConexionDetalle> {
+  return api<ConexionDetalle>(`/api/conexiones/${idPegue}/reconexion`, {
+    metodo: 'POST',
+    cuerpo: datos,
+  })
+}
+
+export function listarLugares(): Promise<Lugar[]> {
+  return api<Lugar[]>('/api/lugares')
+}
+
+export function crearLugar(datos: unknown): Promise<Lugar> {
+  return api<Lugar>('/api/lugares', { metodo: 'POST', cuerpo: datos })
+}
+
+export function listarEstadosConexion(): Promise<EstadoConexion[]> {
+  return api<EstadoConexion[]>('/api/estados-conexion')
+}
+
+export function buscarPersonas(q: string): Promise<PersonaListado> {
+  const p = q ? `?q=${encodeURIComponent(q)}` : ''
+  return api<PersonaListado>(`/api/personas${p}`)
+}
