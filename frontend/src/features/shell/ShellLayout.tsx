@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import { Navigate, Outlet, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { EstadoCarga } from '../comun/estados'
+import { MenuLateral } from './MenuLateral'
+import { IconoGota, IconoMenu, IconoSalir } from '../../components/iconos'
+
+/**
+ * Armazón de la aplicación: encabezado con contexto de junta (D-030),
+ * menú condicionado por permisos (D-033), cajón en móvil y contenido.
+ */
+export function ShellLayout() {
+  const { sesion, junta, cargando, salir } = useAuth()
+  const [menuAbierto, setMenuAbierto] = useState(false)
+  const navigate = useNavigate()
+
+  if (!sesion) return <Navigate to="/login" replace />
+  if (cargando && !junta) return <EstadoCarga texto="Cargando sesión…" />
+  if (!junta) return <Navigate to="/seleccionar-junta" replace />
+
+  const alSalir = async () => {
+    await salir()
+    navigate('/login', { replace: true })
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-slate-50">
+      <a
+        href="#contenido"
+        className="sr-only rounded-lg bg-teal-700 px-3 py-2 text-sm text-white focus:not-sr-only focus:absolute focus:left-2 focus:top-2"
+      >
+        Saltar al contenido
+      </a>
+
+      <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-4">
+        <button
+          type="button"
+          aria-label="Abrir menú"
+          aria-expanded={menuAbierto}
+          onClick={() => setMenuAbierto(true)}
+          className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 md:hidden"
+        >
+          <IconoMenu className="size-5" />
+        </button>
+
+        <span className="flex size-8 items-center justify-center rounded-full bg-teal-700 text-white">
+          <IconoGota className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-slate-900">{junta.nombre}</p>
+          <p className="truncate text-xs text-slate-500">
+            {junta.codigo} · Rol: {junta.rol}
+          </p>
+        </div>
+
+        <span className="hidden text-sm text-slate-600 sm:inline">
+          {sesion.usuario.nombre_usuario}
+        </span>
+        {sesion.membresias.length > 1 && (
+          <button
+            type="button"
+            onClick={() => navigate('/seleccionar-junta')}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Cambiar junta
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => void alSalir()}
+          className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-200"
+        >
+          <IconoSalir className="size-4" />
+          <span className="hidden sm:inline">Cerrar sesión</span>
+          <span className="sr-only sm:hidden">Cerrar sesión</span>
+        </button>
+      </header>
+
+      <div className="flex flex-1">
+        <MenuLateral
+          permisos={junta.permisos}
+          abierto={menuAbierto}
+          onCerrar={() => setMenuAbierto(false)}
+        />
+        <main id="contenido" className="min-w-0 flex-1 px-4 py-6 md:px-8">
+          <div className="mx-auto max-w-5xl">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  )
+}

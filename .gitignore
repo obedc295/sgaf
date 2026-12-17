@@ -37,6 +37,8 @@ prompts/
 .vscode/
 dist/
 build/
+test-results/
+playwright-report/
 .coverage
 htmlcov/
 .pytest_cache/
