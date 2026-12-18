@@ -55,7 +55,7 @@ function montar({ permisos, listadoRespuesta = listado, statusListado = 200 }: O
     'fetch',
     vi.fn().mockImplementation((ruta: unknown) => {
       const url = String(ruta)
-      if (url.includes('/api/auth/sesion')) {
+      if (url.includes('/api/v1/auth/sesion')) {
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -73,12 +73,12 @@ function montar({ permisos, listadoRespuesta = listado, statusListado = 200 }: O
           ),
         )
       }
-      if (url.includes('/api/abonados')) {
+      if (url.includes('/api/v1/abonados')) {
         return Promise.resolve(
           new Response(JSON.stringify(listadoRespuesta), { status: statusListado }),
         )
       }
-      if (url.includes('/api/estados-conexion')) {
+      if (url.includes('/api/v1/estados-conexion')) {
         return Promise.resolve(
           new Response(
             JSON.stringify([
@@ -89,7 +89,7 @@ function montar({ permisos, listadoRespuesta = listado, statusListado = 200 }: O
           ),
         )
       }
-      if (url.includes('/api/lugares')) {
+      if (url.includes('/api/v1/lugares')) {
         return Promise.resolve(
           new Response(JSON.stringify([{ id_lugar: 5, ubicacion: 'Sector Centro', tipo_lugar: 'SECTOR', id_lugar_padre: null, latitud: null, longitud: null }]), {
             status: 200,
@@ -169,7 +169,7 @@ describe('AbonadosPage (listado del padrón)', () => {
     await user.click(screen.getByRole('button', { name: 'Buscar' }))
     await waitFor(() => {
       const llamadas = buscar.mock.calls.map((c) => String(c[0]))
-      expect(llamadas.some((u) => u.includes('/api/abonados') && u.includes('q=Mar%C3%ADa'))).toBe(true)
+      expect(llamadas.some((u) => u.includes('/api/v1/abonados') && u.includes('q=Mar%C3%ADa'))).toBe(true)
     })
   })
 })

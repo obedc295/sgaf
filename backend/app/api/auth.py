@@ -21,7 +21,7 @@ from app.schemas.auth import (
 )
 from app.services import auth as servicio
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api/v1")
 
 
 @router.post("/auth/login", response_model=LoginSalida)

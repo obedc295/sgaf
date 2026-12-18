@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!sesion) return
     let vivo = true
-    api<SesionInfo>('/api/auth/sesion')
+    api<SesionInfo>('/api/v1/auth/sesion')
       .then((info) => {
         if (!vivo) return
         setJunta(info.junta)
@@ -80,14 +80,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null)
     setCargando(true)
     try {
-      const r = await api<LoginRespuesta>('/api/auth/login', {
+      const r = await api<LoginRespuesta>('/api/v1/auth/login', {
         metodo: 'POST',
         cuerpo: { nombre_usuario: nombre, password },
       })
       let juntaActiva: JuntaInfo | null = null
       if (r.membresias.length === 1) {
         // Token explícito: la sesión todavía no está persistida.
-        juntaActiva = await api<JuntaInfo>('/api/auth/junta', {
+        juntaActiva = await api<JuntaInfo>('/api/v1/auth/junta', {
           metodo: 'POST',
           cuerpo: { junta_id: r.membresias[0].junta_id },
           token: r.token,
@@ -109,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null)
     setCargando(true)
     try {
-      const info = await api<JuntaInfo>('/api/auth/junta', {
+      const info = await api<JuntaInfo>('/api/v1/auth/junta', {
         metodo: 'POST',
         cuerpo: { junta_id: juntaId },
       })
@@ -124,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const salir = useCallback(async () => {
     try {
-      await api('/api/auth/logout', { metodo: 'POST' })
+      await api('/api/v1/auth/logout', { metodo: 'POST' })
     } catch {
       // Si falla, la sesión local se borra de todos modos.
     }

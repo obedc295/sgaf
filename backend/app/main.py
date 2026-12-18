@@ -35,7 +35,7 @@ app.include_router(router_auth)
 app.include_router(router_padron)
 
 
-@app.get("/api/salud")
+@app.get("/api/v1/salud")
 def salud() -> dict[str, str]:
     """Chequeo público de vida (sin datos)."""
     return {"estado": "ok"}

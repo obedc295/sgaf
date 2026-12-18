@@ -4,7 +4,7 @@ import type { Persona } from '../tipos'
 import { CLASE_INPUT } from './campos'
 
 /**
- * Buscador de personas existentes (GET /api/personas): sirve para elegir la
+ * Buscador de personas existentes (GET /api/v1/personas): sirve para elegir la
  * persona que será titular de una conexión adicional o del cambio de titular.
  */
 export function BuscadorPersonas({

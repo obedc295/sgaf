@@ -73,7 +73,7 @@ def _crear_usuario(
 
 def _login(cliente: TestClient, nombre: str, password: str) -> dict:
     respuesta = cliente.post(
-        "/api/auth/login", json={"nombre_usuario": nombre, "password": password}
+        "/api/v1/auth/login", json={"nombre_usuario": nombre, "password": password}
     )
     assert respuesta.status_code == 200, respuesta.text
     return respuesta.json()
@@ -116,7 +116,7 @@ def test_login_con_password_incorrecta_da_error_generico(
         junta_id=ids_junta_a["junta_id"],
     )
     respuesta = cliente.post(
-        "/api/auth/login", json={"nombre_usuario": "bob", "password": "otra_clave"}
+        "/api/v1/auth/login", json={"nombre_usuario": "bob", "password": "otra_clave"}
     )
     assert respuesta.status_code == 401
     assert respuesta.json()["detail"] == "Usuario o contraseña incorrectos"
@@ -126,7 +126,7 @@ def test_login_usuario_inexistente_mismo_mensaje(
     cliente: TestClient,
 ) -> None:
     respuesta = cliente.post(
-        "/api/auth/login", json={"nombre_usuario": "no_existe", "password": "x"}
+        "/api/v1/auth/login", json={"nombre_usuario": "no_existe", "password": "x"}
     )
     assert respuesta.status_code == 401
     assert respuesta.json()["detail"] == "Usuario o contraseña incorrectos"
@@ -144,7 +144,7 @@ def test_login_usuario_inactivo_mismo_mensaje(
         activo=False,
     )
     respuesta = cliente.post(
-        "/api/auth/login", json={"nombre_usuario": "carla", "password": "clave_123"}
+        "/api/v1/auth/login", json={"nombre_usuario": "carla", "password": "clave_123"}
     )
     assert respuesta.status_code == 401
     # Mismo texto que usuario inexistente: no revela si el usuario existe.
@@ -152,7 +152,7 @@ def test_login_usuario_inactivo_mismo_mensaje(
 
 
 def test_login_sin_password_es_rechazado(cliente: TestClient) -> None:
-    respuesta = cliente.post("/api/auth/login", json={"nombre_usuario": "alice"})
+    respuesta = cliente.post("/api/v1/auth/login", json={"nombre_usuario": "alice"})
     assert respuesta.status_code == 422
 
 
@@ -171,17 +171,17 @@ def test_login_sin_membresias_devuelve_lista_vacia(
 
 
 def test_sesion_requerida_sin_token(cliente: TestClient) -> None:
-    respuesta = cliente.get("/api/auth/sesion")
+    respuesta = cliente.get("/api/v1/auth/sesion")
     assert respuesta.status_code == 401
 
 
 def test_token_invalido_o_basura_es_rechazado(cliente: TestClient) -> None:
-    respuesta = cliente.get("/api/auth/sesion", headers=_autorizar(cliente, "token_inventado"))
+    respuesta = cliente.get("/api/v1/auth/sesion", headers=_autorizar(cliente, "token_inventado"))
     assert respuesta.status_code == 401
 
 
 def test_login_publico_y_salud_publicos(cliente: TestClient) -> None:
-    assert cliente.get("/api/salud").status_code == 200
+    assert cliente.get("/api/v1/salud").status_code == 200
 
 
 # ------------------------------------------------- junta activa (server-side)
@@ -199,7 +199,7 @@ def test_elegir_junta_propia_activa_contexto(
     )
     datos = _login(cliente, "diana", "clave_123")
     respuesta = cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_a["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
@@ -208,7 +208,7 @@ def test_elegir_junta_propia_activa_contexto(
     assert cuerpo["rol"] == "TESORERIA"
     assert "registrar_cobros" in cuerpo["permisos"]
 
-    sesion = cliente.get("/api/auth/sesion", headers=_autorizar(cliente, datos["token"])).json()
+    sesion = cliente.get("/api/v1/auth/sesion", headers=_autorizar(cliente, datos["token"])).json()
     assert sesion["junta"]["junta_id"] == ids_junta_a["junta_id"]
 
 
@@ -225,7 +225,7 @@ def test_no_se_puede_elegir_junta_de_otro_usuario(
     )
     datos = _login(cliente, "eve", "clave_123")
     respuesta = cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_b["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
@@ -246,7 +246,7 @@ def test_membresia_inactiva_no_puede_activar_junta(
     datos = _login(cliente, "fabi", "clave_123")
     assert datos["membresias"] == []
     respuesta = cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_a["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
@@ -274,7 +274,7 @@ def test_junta_inactiva_no_se_puede_activar(
             db.commit()
         datos = _login(cliente, "gabo", "clave_123")
         respuesta = cliente.post(
-            "/api/auth/junta",
+            "/api/v1/auth/junta",
             json={"junta_id": ids_junta_a["junta_id"]},
             headers=_autorizar(cliente, datos["token"]),
         )
@@ -301,12 +301,12 @@ def test_header_junta_falso_es_ignorado(
     )
     datos = _login(cliente, "hugo", "clave_123")
     cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_a["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
     respuesta = cliente.get(
-        "/api/auth/sesion",
+        "/api/v1/auth/sesion",
         headers={
             **_autorizar(cliente, datos["token"]),
             "X-Junta-Id": str(ids_junta_b["junta_id"]),
@@ -361,11 +361,11 @@ def test_miembros_requiere_gestionar_usuarios(
         )
         datos = _login(cliente, nombre, "clave_123")
         cliente.post(
-            "/api/auth/junta",
+            "/api/v1/auth/junta",
             json={"junta_id": ids_junta_a["junta_id"]},
             headers=_autorizar(cliente, datos["token"]),
         )
-        respuesta = cliente.get("/api/miembros", headers=_autorizar(cliente, datos["token"]))
+        respuesta = cliente.get("/api/v1/miembros", headers=_autorizar(cliente, datos["token"]))
         assert respuesta.status_code == 403, f"{rol} no debería listar miembros"
 
     _crear_usuario(
@@ -377,11 +377,11 @@ def test_miembros_requiere_gestionar_usuarios(
     )
     datos = _login(cliente, "op_admin", "clave_123")
     cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_a["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
-    respuesta = cliente.get("/api/miembros", headers=_autorizar(cliente, datos["token"]))
+    respuesta = cliente.get("/api/v1/miembros", headers=_autorizar(cliente, datos["token"]))
     assert respuesta.status_code == 200
     nombres = [m["nombre_usuario"] for m in respuesta.json()]
     assert "op_admin" in nombres
@@ -407,17 +407,17 @@ def test_miembros_no_cruza_juntas(
     )
     datos = _login(cliente, "admin_a", "clave_123")
     cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_a["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
-    respuesta = cliente.get("/api/miembros", headers=_autorizar(cliente, datos["token"]))
+    respuesta = cliente.get("/api/v1/miembros", headers=_autorizar(cliente, datos["token"]))
     nombres = [m["nombre_usuario"] for m in respuesta.json()]
     assert "admin_a" in nombres
     assert "admin_b" not in nombres
     # Intento directo de cruzar con el header del navegador:
     respuesta_b = cliente.get(
-        "/api/miembros",
+        "/api/v1/miembros",
         headers={
             **_autorizar(cliente, datos["token"]),
             "X-Junta-Id": str(ids_junta_b["junta_id"]),
@@ -442,13 +442,13 @@ def test_logout_revoca_el_token(
     )
     datos = _login(cliente, "ivan", "clave_123")
     cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_a["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
-    logout = cliente.post("/api/auth/logout", headers=_autorizar(cliente, datos["token"]))
+    logout = cliente.post("/api/v1/auth/logout", headers=_autorizar(cliente, datos["token"]))
     assert logout.status_code == 200
-    despues = cliente.get("/api/auth/sesion", headers=_autorizar(cliente, datos["token"]))
+    despues = cliente.get("/api/v1/auth/sesion", headers=_autorizar(cliente, datos["token"]))
     assert despues.status_code == 401
 
 
@@ -468,7 +468,7 @@ def test_sesion_expirada_es_rechazada(
         assert fila is not None
         fila.expira_en = datetime.now(UTC) - timedelta(minutes=1)
         db.commit()
-    respuesta = cliente.get("/api/auth/sesion", headers=_autorizar(cliente, datos["token"]))
+    respuesta = cliente.get("/api/v1/auth/sesion", headers=_autorizar(cliente, datos["token"]))
     assert respuesta.status_code == 401
 
 
@@ -484,7 +484,7 @@ def test_usuario_desactivado_pierde_acceso(
     )
     datos = _login(cliente, "karen", "clave_123")
     cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_a["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
@@ -493,7 +493,7 @@ def test_usuario_desactivado_pierde_acceso(
         assert usuario is not None
         usuario.activo = False
         db.commit()
-    respuesta = cliente.get("/api/auth/sesion", headers=_autorizar(cliente, datos["token"]))
+    respuesta = cliente.get("/api/v1/auth/sesion", headers=_autorizar(cliente, datos["token"]))
     assert respuesta.status_code == 401
 
 
@@ -509,7 +509,7 @@ def test_membresia_revocada_deja_contexto_sin_junta(
     )
     datos = _login(cliente, "leo", "clave_123")
     cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_a["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
@@ -524,11 +524,11 @@ def test_membresia_revocada_deja_contexto_sin_junta(
         memb.estado = "INACTIVA"
         db.commit()
 
-    sesion = cliente.get("/api/auth/sesion", headers=_autorizar(cliente, datos["token"]))
+    sesion = cliente.get("/api/v1/auth/sesion", headers=_autorizar(cliente, datos["token"]))
     assert sesion.status_code == 200
     assert sesion.json()["junta"] is None
     # Sin junta activa no puede usar rutas que exigen permisos:
-    miembros = cliente.get("/api/miembros", headers=_autorizar(cliente, datos["token"]))
+    miembros = cliente.get("/api/v1/miembros", headers=_autorizar(cliente, datos["token"]))
     assert miembros.status_code == 403
 
 
@@ -547,12 +547,12 @@ def test_fuerza_brutal_bloquea_incluso_con_password_correcta(
     )
     for i in range(5):
         r = cliente.post(
-            "/api/auth/login",
+            "/api/v1/auth/login",
             json={"nombre_usuario": "mario", "password": f"mala_{i}"},
         )
         assert r.status_code == 401
     bloqueo = cliente.post(
-        "/api/auth/login",
+        "/api/v1/auth/login",
         json={"nombre_usuario": "mario", "password": "clave_correcta"},
     )
     assert bloqueo.status_code == 429
@@ -569,12 +569,12 @@ def test_login_exitoso_reinicia_el_contador(
         junta_id=ids_junta_a["junta_id"],
     )
     for i in range(4):
-        cliente.post("/api/auth/login", json={"nombre_usuario": "nora", "password": f"mala_{i}"})
+        cliente.post("/api/v1/auth/login", json={"nombre_usuario": "nora", "password": f"mala_{i}"})
     assert _login(cliente, "nora", "clave_buena")["token"]
     # Si el contador no se hubiera reiniciado, 4 fallos más lo bloquearían.
     for i in range(4):
         r = cliente.post(
-            "/api/auth/login", json={"nombre_usuario": "nora", "password": f"otra_{i}"}
+            "/api/v1/auth/login", json={"nombre_usuario": "nora", "password": f"otra_{i}"}
         )
         assert r.status_code == 401, "no debería estar bloqueada aún"
 
@@ -594,11 +594,11 @@ def test_auditoria_registra_activacion_y_cierre(
     )
     datos = _login(cliente, "omar", "clave_123")
     cliente.post(
-        "/api/auth/junta",
+        "/api/v1/auth/junta",
         json={"junta_id": ids_junta_a["junta_id"]},
         headers=_autorizar(cliente, datos["token"]),
     )
-    cliente.post("/api/auth/logout", headers=_autorizar(cliente, datos["token"]))
+    cliente.post("/api/v1/auth/logout", headers=_autorizar(cliente, datos["token"]))
 
     with Session(engine) as db:
         filas = db.scalars(

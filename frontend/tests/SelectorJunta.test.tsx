@@ -42,7 +42,7 @@ describe('SelectorJuntaPage', () => {
 
   it('lista las membresías del usuario', async () => {
     guardarSesionMulti()
-    // GET /api/auth/sesion responde sin junta activa
+    // GET /api/v1/auth/sesion responde sin junta activa
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -76,7 +76,7 @@ describe('SelectorJuntaPage', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((ruta: string) => {
-        if (String(ruta).includes('/api/auth/sesion')) {
+        if (String(ruta).includes('/api/v1/auth/sesion')) {
           return Promise.resolve(
             new Response(
               JSON.stringify({

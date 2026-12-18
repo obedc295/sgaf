@@ -9,7 +9,8 @@ export default defineConfig({
     port: 5174,
     proxy: {
       // En desarrollo la API corre en :8001 (uvicorn); en producción sirve
-      // el mismo origen (Fase 13). Ver D-031.
+      // el mismo origen (Fase 13). Ver D-031. El prefijo general `/api`
+      // cubre `/api/v1` y cualquier versión futura (D-041).
       '/api': 'http://localhost:8001',
     },
   },

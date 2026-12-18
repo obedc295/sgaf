@@ -149,7 +149,7 @@ function aNumero(texto: string): number | null {
   return texto.trim() === '' ? null : Number(texto)
 }
 
-/** Convierte el formulario de alta al cuerpo de `POST /api/abonados`. */
+/** Convierte el formulario de alta al cuerpo de `POST /api/v1/abonados`. */
 export function aPayloadAlta(datos: DatosAltaAbonado): Record<string, unknown> {
   return {
     nombre_completo: datos.nombre_completo,
@@ -162,7 +162,7 @@ export function aPayloadAlta(datos: DatosAltaAbonado): Record<string, unknown> {
   }
 }
 
-/** Convierte el formulario al cuerpo de `POST /api/conexiones`. */
+/** Convierte el formulario al cuerpo de `POST /api/v1/conexiones`. */
 export function aPayloadConexionNueva(
   datos: DatosConexionNueva,
   idPersona: number,
@@ -176,7 +176,7 @@ export function aPayloadConexionNueva(
   }
 }
 
-/** Convierte el formulario al cuerpo de `PATCH /api/conexiones/{id}`. */
+/** Convierte el formulario al cuerpo de `PATCH /api/v1/conexiones/{id}`. */
 export function aPayloadConexionEdicion(
   datos: DatosConexionEdicion,
 ): Record<string, unknown> {

@@ -39,7 +39,7 @@ describe('cliente api', () => {
     const fetchMock = vi.fn().mockResolvedValue(respuesta(200, { ok: true }))
     vi.stubGlobal('fetch', fetchMock)
 
-    const datos = await api<{ ok: boolean }>('/api/salud')
+    const datos = await api<{ ok: boolean }>('/api/v1/salud')
     expect(datos.ok).toBe(true)
     const encabezados = fetchMock.mock.calls[0][1].headers as Record<string, string>
     expect(encabezados['Authorization']).toBe('Bearer tok-123')
@@ -49,7 +49,7 @@ describe('cliente api', () => {
     const fetchMock = vi.fn().mockResolvedValue(respuesta(200, {}))
     vi.stubGlobal('fetch', fetchMock)
 
-    await api('/api/auth/login', { metodo: 'POST', cuerpo: { nombre_usuario: 'a' } })
+    await api('/api/v1/auth/login', { metodo: 'POST', cuerpo: { nombre_usuario: 'a' } })
     const opciones = fetchMock.mock.calls[0][1] as RequestInit
     expect((opciones.headers as Record<string, string>)['Content-Type']).toBe('application/json')
     expect(opciones.body).toContain('nombre_usuario')
@@ -59,7 +59,7 @@ describe('cliente api', () => {
     const fetchMock = vi.fn().mockResolvedValue(respuesta(200, {}))
     vi.stubGlobal('fetch', fetchMock)
 
-    await api('/api/auth/junta', { metodo: 'POST', cuerpo: { junta_id: 1 }, token: 'nuevo-tok' })
+    await api('/api/v1/auth/junta', { metodo: 'POST', cuerpo: { junta_id: 1 }, token: 'nuevo-tok' })
     const encabezados = fetchMock.mock.calls[0][1].headers as Record<string, string>
     expect(encabezados['Authorization']).toBe('Bearer nuevo-tok')
   })
@@ -75,7 +75,7 @@ describe('cliente api', () => {
     const oyente = vi.fn()
     window.addEventListener(EVENTO_401, oyente)
 
-    await expect(api('/api/auth/sesion')).rejects.toThrow('Token inválido')
+    await expect(api('/api/v1/auth/sesion')).rejects.toThrow('Token inválido')
     expect(leerSesion()).toBeNull()
     expect(oyente).toHaveBeenCalledTimes(1)
     window.removeEventListener(EVENTO_401, oyente)
@@ -83,7 +83,7 @@ describe('cliente api', () => {
 
   it('lanza ErrorApi con el detalle del servidor', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuesta(400, { detail: 'Datos inválidos' })))
-    const error = await api('/api/x').catch((e: unknown) => e)
+    const error = await api('/api/v1/x').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ErrorApi)
     expect((error as ErrorApi).status).toBe(400)
     expect((error as ErrorApi).message).toBe('Datos inválidos')
@@ -91,7 +91,7 @@ describe('cliente api', () => {
 
   it('sin red lanza ErrorApi con status 0', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')))
-    const error = await api('/api/x').catch((e: unknown) => e)
+    const error = await api('/api/v1/x').catch((e: unknown) => e)
     expect((error as ErrorApi).status).toBe(0)
     expect((error as ErrorApi).message).toContain('conectar')
   })

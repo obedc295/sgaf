@@ -58,11 +58,11 @@ describe('LoginPage', () => {
 
     await waitFor(() => {
       expect(
-        fetchMock.mock.calls.some((c: unknown[]) => String(c[0]).includes('/api/auth/login')),
+        fetchMock.mock.calls.some((c: unknown[]) => String(c[0]).includes('/api/v1/auth/login')),
       ).toBe(true)
       // segunda llamada: activación automática de la única junta
       expect(
-        fetchMock.mock.calls.some((c: unknown[]) => String(c[0]).includes('/api/auth/junta')),
+        fetchMock.mock.calls.some((c: unknown[]) => String(c[0]).includes('/api/v1/auth/junta')),
       ).toBe(true)
     })
   })

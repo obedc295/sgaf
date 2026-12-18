@@ -24,7 +24,7 @@ export default defineConfig({
     },
     {
       command: '../.venv/bin/uvicorn app.main:app --port 8001',
-      url: 'http://localhost:8001/api/salud',
+      url: 'http://localhost:8001/api/v1/salud',
       reuseExistingServer: true,
       timeout: 60_000,
       cwd: '../backend',
