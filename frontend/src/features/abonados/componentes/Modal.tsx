@@ -35,7 +35,7 @@ export function Modal({
       <dialog
         open
         aria-label={titulo}
-        className={`m-0 block w-full ${ancho} rounded-xl border border-slate-200 bg-white p-5 shadow-xl`}
+        className={` relative m-0 block w-full ${ancho} rounded-xl border border-slate-200 bg-white p-5 shadow-xl`}
       >
         <div className="mb-4 flex items-center justify-between gap-4">
           <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>
