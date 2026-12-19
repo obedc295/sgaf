@@ -23,7 +23,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: '../.venv/bin/uvicorn app.main:app --port 8001',
+      command: '../.venv/bin/python3 -m uvicorn app.main:app --port 8001',
       url: 'http://localhost:8001/api/v1/salud',
       reuseExistingServer: true,
       timeout: 60_000,

@@ -10,7 +10,7 @@ from app.core.deps import SesionActual, require_permiso
 from app.schemas.personas import PersonaListadoSalida
 from app.services.padron import personas as servicio
 
-router = APIRouter()
+router = APIRouter(prefix="/api/v1", tags=["Padrón"])
 
 
 @router.get("/personas", response_model=PersonaListadoSalida)

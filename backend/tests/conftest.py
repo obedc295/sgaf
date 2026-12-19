@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -30,6 +31,10 @@ URL_TEST = f"postgresql+psycopg://sgaf:sgaf_local_dev@localhost:5433/{BASE_TEST}
 # Fija la URL de pruebas desde el arranque: la app (motor perezoso) y las
 # migraciones siempre apuntan a la base de pruebas durante pytest.
 os.environ["DATABASE_URL"] = URL_TEST
+
+# Los recibos PDF de las pruebas se guardan en un directorio temporal fuera
+# del repositorio (D-021: almacenamiento privado, nunca en rutas públicas).
+os.environ.setdefault("ARCHIVOS_DIR", str(Path(tempfile.gettempdir()) / "sgaf_test_archivos"))
 
 
 def _crear_base(nombre: str) -> None:

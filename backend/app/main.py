@@ -7,10 +7,9 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.auth import router as router_auth
-from app.api.padron import router as router_padron
+from app.api.v1 import api_v1
 
-app = FastAPI(title="SGAF — API", version="0.1.7")
+app = FastAPI(title="SGAF — API", version="0.1.8")
 
 # Orígenes permitidos para el frontend en desarrollo (D-031). En producción
 # el frontend se sirve desde el mismo origen y la lista puede quedar vacía.
@@ -31,11 +30,4 @@ if _origenes:
         allow_headers=["*"],
     )
 
-app.include_router(router_auth)
-app.include_router(router_padron)
-
-
-@app.get("/api/v1/salud")
-def salud() -> dict[str, str]:
-    """Chequeo público de vida (sin datos)."""
-    return {"estado": "ok"}
+app.include_router(api_v1)

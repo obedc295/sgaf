@@ -9,10 +9,25 @@ import { RutaPermiso } from '../features/comun/RutaPermiso'
 import { AbonadosPage } from '../features/abonados/paginas/AbonadosPage'
 import { AbonadoFichaPage } from '../features/abonados/paginas/AbonadoFichaPage'
 import { ConexionPage } from '../features/abonados/paginas/ConexionPage'
+import { CobrosPage } from '../features/cobros/paginas/CobrosPage'
+import { CobroPage } from '../features/cobros/paginas/CobroPage'
+import { MorososPage } from '../features/mora/paginas/MorososPage'
+import { EstadoCuentaPage } from '../features/mora/paginas/EstadoCuentaPage'
+import { EgresosPage } from '../features/egresos/paginas/EgresosPage'
+import { ContabilidadPage } from '../features/contabilidad/paginas/ContabilidadPage'
 import { SECCIONES } from '../lib/permisos'
 
-// El listado de abonados (Fase 06) tiene sus propias rutas más abajo.
-const seccionesPendientes = SECCIONES.filter((s) => s.ruta !== '/' && s.ruta !== '/abonados')
+// Abonados (06), cobros (07), mora (08) y egresos/contabilidad (09) tienen
+// sus propias rutas más abajo.
+const seccionesPendientes = SECCIONES.filter(
+  (s) =>
+    s.ruta !== '/' &&
+    s.ruta !== '/abonados' &&
+    s.ruta !== '/cobros' &&
+    s.ruta !== '/mora' &&
+    s.ruta !== '/egresos' &&
+    s.ruta !== '/contabilidad',
+)
 
 export function Router() {
   return (
@@ -44,6 +59,54 @@ export function Router() {
               element={
                 <RutaPermiso codigo="ver_abonados_conexiones">
                   <ConexionPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/cobros"
+              element={
+                <RutaPermiso codigo="registrar_cobros">
+                  <CobrosPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/cobros/:id_pegue"
+              element={
+                <RutaPermiso codigo="registrar_cobros">
+                  <CobroPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/mora"
+              element={
+                <RutaPermiso codigo="ver_estado_cuenta">
+                  <MorososPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/mora/estado/:id_pegue"
+              element={
+                <RutaPermiso codigo="ver_estado_cuenta">
+                  <EstadoCuentaPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/egresos"
+              element={
+                <RutaPermiso codigo="gestionar_egresos">
+                  <EgresosPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/contabilidad"
+              element={
+                <RutaPermiso codigo="gestionar_cierres">
+                  <ContabilidadPage />
                 </RutaPermiso>
               }
             />

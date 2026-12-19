@@ -1,0 +1,74 @@
+"""Rutas de contabilidad: control mensual y cierre de mes (CU-05 2d–2e).
+
+Escritura con `gestionar_cierres`; lectura también para `ver_informes`.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.core.db import get_db
+from app.core.deps import SesionActual, require_permiso, require_permiso_alguno
+from app.schemas.egresos import (
+    CierreEntrada,
+    CierreSalida,
+    ControlMensualSalida,
+    EstadosMesesSalida,
+    SaldoInicialEntrada,
+)
+from app.services.contabilidad import cierres as servicio
+
+router = APIRouter(prefix="/api/v1", tags=["Contabilidad"])
+
+ESCRITURA = require_permiso("gestionar_cierres")
+LECTURA = require_permiso_alguno("gestionar_cierres", "ver_informes")
+
+
+@router.get("/contabilidad/meses", response_model=EstadosMesesSalida)
+def estados_meses(
+    anio: int = Query(..., ge=1900, le=2200),
+    sesion: SesionActual = Depends(LECTURA),
+    db: Session = Depends(get_db),
+) -> EstadosMesesSalida:
+    """CU-05 paso 1: estado (abierto/cerrado) de los meses del año."""
+    assert sesion.junta_id is not None
+    return servicio.estados_meses(db, sesion.junta_id, anio)
+
+
+@router.get("/contabilidad/control-mensual", response_model=ControlMensualSalida)
+def control_mensual(
+    anio: int = Query(..., ge=1900, le=2200),
+    mes: int = Query(..., ge=1, le=12),
+    sesion: SesionActual = Depends(LECTURA),
+    db: Session = Depends(get_db),
+) -> ControlMensualSalida:
+    """CU-05 2d: saldo inicial, ingresos/egresos y saldo final del período."""
+    assert sesion.junta_id is not None
+    return servicio.control_mensual(db, sesion.junta_id, anio, mes)
+
+
+@router.post("/contabilidad/saldo-inicial", response_model=ControlMensualSalida)
+def establecer_saldo_inicial(
+    datos: SaldoInicialEntrada,
+    sesion: SesionActual = Depends(ESCRITURA),
+    db: Session = Depends(get_db),
+) -> ControlMensualSalida:
+    """CU-05 2d: la junta digita el saldo inicial del primer período (D-053)."""
+    assert sesion.junta_id is not None
+    return servicio.establecer_saldo_inicial(db, sesion.junta_id, sesion.id_usuario, datos)
+
+
+@router.post(
+    "/contabilidad/cierres",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CierreSalida,
+)
+def cerrar_mes(
+    datos: CierreEntrada,
+    sesion: SesionActual = Depends(ESCRITURA),
+    db: Session = Depends(get_db),
+) -> CierreSalida:
+    """CU-05 2e: congela el mes, traslada el saldo y bloquea el período (R5)."""
+    assert sesion.junta_id is not None
+    return servicio.cerrar_mes(db, sesion.junta_id, sesion.id_usuario, datos)

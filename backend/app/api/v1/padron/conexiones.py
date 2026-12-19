@@ -18,7 +18,7 @@ from app.schemas.conexiones import (
 from app.services.padron import comunes
 from app.services.padron import conexiones as servicio
 
-router = APIRouter()
+router = APIRouter(prefix="/api/v1", tags=["Padrón"])
 
 
 @router.get("/conexiones")

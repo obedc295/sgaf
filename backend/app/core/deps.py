@@ -112,6 +112,20 @@ def verificar_permiso(sesion: SesionActual, codigo: str) -> None:
         )
 
 
+def verificar_permiso_alguno(sesion: SesionActual, *codigos: str) -> None:
+    """Basta con tener uno de los permisos (p. ej. leer recibos)."""
+    if sesion.junta_id is None or sesion.id_rol is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Seleccione una junta activa para continuar",
+        )
+    if not any(codigo in sesion.permisos for codigo in codigos):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tiene permiso para esta operación",
+        )
+
+
 def require_permiso(codigo: str) -> Callable[..., SesionActual]:
     """Dependencia: sesión válida + junta activa + permiso concedido."""
 
@@ -119,6 +133,18 @@ def require_permiso(codigo: str) -> Callable[..., SesionActual]:
         sesion: SesionActual = Depends(get_sesion),
     ) -> SesionActual:
         verificar_permiso(sesion, codigo)
+        return sesion
+
+    return dependencia
+
+
+def require_permiso_alguno(*codigos: str) -> Callable[..., SesionActual]:
+    """Dependencia: sesión válida + junta activa + al menos un permiso."""
+
+    def dependencia(
+        sesion: SesionActual = Depends(get_sesion),
+    ) -> SesionActual:
+        verificar_permiso_alguno(sesion, *codigos)
         return sesion
 
     return dependencia

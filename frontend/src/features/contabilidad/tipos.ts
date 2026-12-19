@@ -1,0 +1,65 @@
+/** Tipos de contabilidad (CU-05 2d–2e): control mensual y cierres. */
+
+export interface MovimientosPeriodo {
+  vigentes_cantidad: number
+  vigentes_monto: string
+  anulados_cantidad: number
+  anulados_monto: string
+}
+
+export interface ResumenAbonados {
+  total_conexiones: number
+  al_dia: number
+  moroso: number
+  cortada: number
+  monto_adeudado: string
+}
+
+export interface ControlMensual {
+  anio: number
+  mes: number
+  periodo: string
+  estado: 'ABIERTO' | 'CERRADO'
+  saldo_inicial: string | null
+  ingresos: MovimientosPeriodo
+  egresos: MovimientosPeriodo
+  saldo_final: string | null
+  cerrado_en: string | null
+  notas_aclaratorias: string | null
+  abonados: ResumenAbonados
+}
+
+export interface EstadoMes {
+  anio: number
+  mes: number
+  estado: 'ABIERTO' | 'CERRADO'
+  cerrado_en: string | null
+}
+
+export interface EstadosMeses {
+  anio: number
+  meses: EstadoMes[]
+}
+
+export interface CierreSalida {
+  id_cierre: number
+  anio: number
+  mes: number
+  saldo_inicial: string
+  saldo_final: string
+  notas_aclaratorias: string | null
+  cerrado_en: string
+  trasladado_a: string | null
+}
+
+export interface SaldoInicial {
+  anio: number
+  mes: number
+  saldo: string
+}
+
+export interface DatosCierre {
+  anio: number
+  mes: number
+  notas_aclaratorias?: string
+}

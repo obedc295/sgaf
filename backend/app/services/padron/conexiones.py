@@ -252,6 +252,7 @@ def modificar_conexion(
             )
         lugar_o_404(db, junta_id, datos.id_lugar)
         pegue.id_lugar = datos.id_lugar
+
     if datos.costo_conexion is not None:
         pegue.costo_conexion = datos.costo_conexion
 
@@ -289,7 +290,11 @@ def modificar_conexion(
         id_registro=id_pegue,
         accion="CONEXION_MODIFICADA",
         id_usuario=id_usuario,
-        datos={k: v for k, v in datos.model_dump(exclude={"confirmar"}).items() if v is not None},
+        datos={
+            k: v
+            for k, v in datos.model_dump(mode="json", exclude={"confirmar"}).items()
+            if v is not None
+        },
     )
     db.commit()
     return detalle_conexion(db, junta_id, pegue)

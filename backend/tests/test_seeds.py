@@ -60,12 +60,27 @@ def test_tesoreria_tiene_permisos_operativos_y_fiscalia_solo_consulta(
     assert "ver_informes" in fiscalia
 
 
-def test_seeds_sin_configuracion_de_mora(session: Session) -> None:
-    """D-011 pendiente: no se siembra el umbral de mora."""
-    from app.models import Configuracion
+def test_seeds_unico_parametro_de_mora(session: Session) -> None:
+    """D-049: la junta demo nace con el umbral provisional del informe (2).
 
-    n = session.scalar(select(func.count()).select_from(Configuracion))
-    assert n == 0
+    La clave es única **por junta** (una junta, un umbral); otras juntas
+    pueden tener la suya propia.
+    """
+    from app.models import Configuracion, Junta
+
+    junta = session.scalar(select(Junta).where(Junta.codigo == "GUADALAJARA"))
+    assert junta is not None
+    demo = session.scalars(
+        select(Configuracion).where(
+            Configuracion.clave == "mora_meses_vencidos",
+            Configuracion.junta_id == junta.id_junta,
+        )
+    ).all()
+    assert len(demo) == 1
+    assert demo[0].valor == "2"
+
+    parejas = [(fila.junta_id, fila.clave) for fila in session.scalars(select(Configuracion)).all()]
+    assert len(parejas) == len(set(parejas)), "una junta no puede repetir la misma clave"
 
 
 def test_junta_demo_identificada_por_codigo(session: Session) -> None:

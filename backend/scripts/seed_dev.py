@@ -5,10 +5,13 @@ Uso (con migraciones aplicadas):
     .venv/bin/python backend/scripts/seed_dev.py
 
 Crea: junta de demostración, roles, permisos, asignación de permisos a roles,
-catálogos operativos iniciales (informe 6.6.1) y correlativo RECIBO de la junta.
+catálogos operativos iniciales (informe 6.6.1), correlativo RECIBO, tarifa
+inicial (cargo fijo) y el parámetro de mora de la junta (D-049).
 Si la variable SGAF_DEV_PASSWORD está definida (solo entorno local), crea el
 usuario de desarrollo `tesoreria` con membresía TESORERIA en la junta demo.
-NO inserta personas reales ni configuración de mora (D-011 pendiente).
+NO inserta personas reales. El umbral de mora es el provisional del informe
+(2 meses) y cada junta puede cambiarlo en su configuración (D-011 sigue
+pendiente para confirmar el valor y definir exenciones).
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from __future__ import annotations
 import os
 import sys
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -28,12 +32,14 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from app.models import (  # noqa: E402
     Concepto,
+    Configuracion,
     Correlativo,
     EstadoPegue,
     Junta,
     Permiso,
     Rol,
     RolPermiso,
+    Tarifa,
     TipoComprobante,
     TipoDocumento,
     Usuario,
@@ -222,6 +228,39 @@ def sembrar(session: Session) -> dict[str, int]:
     if corr is None:
         session.add(Correlativo(junta_id=junta.id_junta, serie="RECIBO", ultimo_numero=0))
         conteos["correlativos"] = 1
+
+    # Tarifa inicial (D-026: cargo fijo mensual; valor por persona en cero)
+    tarifa = session.scalar(
+        select(Tarifa).where(Tarifa.junta_id == junta.id_junta, Tarifa.activa.is_(True))
+    )
+    if tarifa is None:
+        session.add(
+            Tarifa(
+                junta_id=junta.id_junta,
+                descripcion="Tarifa inicial — cargo fijo mensual",
+                cargo_base=Decimal("100.00"),
+                valor_x_persona=Decimal("0.00"),
+                vigente_desde=date(2026, 1, 1),
+                activa=True,
+            )
+        )
+        conteos["tarifas"] = 1
+
+    # Umbral de mora de la junta (D-049): valor provisional del informe (2
+    # meses). Cada junta puede cambiarlo; sin fila se usa el mismo defecto.
+    from app.services.cobros.mora import CLAVE_UMBRAL, UMBRAL_DEFECTO
+
+    config = session.get(Configuracion, {"junta_id": junta.id_junta, "clave": CLAVE_UMBRAL})
+    if config is None:
+        session.add(
+            Configuracion(
+                junta_id=junta.id_junta,
+                clave=CLAVE_UMBRAL,
+                valor=str(UMBRAL_DEFECTO),
+                descripcion="Meses vencidos que vuelven moroso a un abonado (CU-04)",
+            )
+        )
+        conteos["configuracion"] = 1
 
     # Usuario de desarrollo local (solo con SGAF_DEV_PASSWORD; nunca en prod)
     password_dev = os.environ.get("SGAF_DEV_PASSWORD")

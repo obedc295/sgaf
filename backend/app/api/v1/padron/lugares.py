@@ -10,7 +10,7 @@ from app.core.deps import SesionActual, require_permiso
 from app.schemas.lugares import LugarEntrada, LugarSalida
 from app.services.padron import lugares as servicio
 
-router = APIRouter()
+router = APIRouter(prefix="/api/v1", tags=["Padrón"])
 
 
 @router.get("/lugares")

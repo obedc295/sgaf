@@ -16,7 +16,7 @@ from app.schemas.personas import PersonaPatchEntrada
 from app.services.padron import abonados as servicio
 from app.services.padron import personas as servicio_personas
 
-router = APIRouter()
+router = APIRouter(prefix="/api/v1", tags=["Padrón"])
 
 
 @router.get("/abonados", response_model=AbonadoListadoSalida)
