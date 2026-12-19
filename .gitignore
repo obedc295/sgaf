@@ -18,9 +18,11 @@ venv/
 backups/
 dump*.sql
 *.sql.gz
+esquema_sgaf.sql
 
 # === Datos sensibles y operativos (nunca se versionan) ===
 datos_reales/
+archivos/
 recibos/
 comprobantes/
 documentos_privados/
