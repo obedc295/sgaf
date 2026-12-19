@@ -1,40 +1,112 @@
-# Sistema de Gestión Administrativa y Financiera — Junta de Agua Guadalajara
+# Sistema de Gestión Administrativa y Financiera (SGAF)
 
-Paquete inicial de gobierno del proyecto, arquitectura, reglas del negocio y prompts de implementación por fases.
+Sistema modular orientado a la gestión administrativa, operativa y financiera para **Juntas Administradoras de Agua Potable**. 
 
-## Cómo utilizarlo
+La primera instalación y caso de estudio principal está diseñado para la **Junta Administradora de Agua Potable Aldea Guadalajara** (Morocelí, El Paraíso, Honduras), con arquitectura preparada para soportar múltiples juntas administradoras (multi-tenant) desde su concepción.
 
-1. Copia esta carpeta al repositorio del proyecto.
-2. Conserva el informe académico original en `docs/source/INFORME_PROYECTO_IS702.md` (no lo reemplaces por este resumen).
-3. Inicia un agente de programación desde la raíz del repositorio y pídele leer `AGENTS.md` completo antes de modificar archivos.
-4. Ejecuta los prompts de `prompts/` en orden. No saltes fases sin registrar explícitamente por qué.
-5. Tras cada fase, revisa el resumen, los cambios, las pruebas y las decisiones pendientes antes de continuar.
+---
 
-## Contenido
+## Características Principales
 
-- `AGENTS.md`: contrato obligatorio para el agente.
-- `docs/PROJECT_CONTEXT.md`: contexto, alcance y prioridades.
-- `docs/ARCHITECTURE.md`: arquitectura y stack propuesto.
-- `docs/DATABASE.md`: estrategia de datos, multi-junta y migraciones.
-- `docs/BUSINESS_RULES.md`: reglas operativas y financieras.
-- `docs/ROLES_AND_PERMISSIONS.md`: roles, permisos y aislamiento por junta.
-- `docs/UI_UX_GUIDELINES.md`: criterios de interfaz.
-- `docs/SECURITY.md`: controles de seguridad.
-- `docs/TESTING.md`: estrategia de pruebas y criterios de aceptación.
-- `docs/DEPLOYMENT.md`: despliegue portable y operación.
-- `docs/ROADMAP.md`: alcance por etapas y ampliaciones.
-- `docs/DECISIONS.md`: decisiones confirmadas y puntos que requieren validación.
-- `docs/CHANGELOG.md`: registro de cambios.
-- `prompts/PHASE_00...13.md`: prompts listos para ejecutar.
+- **Multi-Junta (Multi-Tenant):** Aislamiento estricto de datos y operaciones por junta directamente en la capa de aplicación y base de datos.
+- **Gestión de Abonados y Conexiones:** Control de titulares, personas, ubicaciones jerárquicas y estados de servicio (pegues).
+- **Tarifas y Recaudación:** Emisión de cargos mensuales, procesamiento de cobros (con validación estricta de pagos completos, sin parcialidades) y generación de recibos en PDF.
+- **Control de Mora:** Seguimiento automatizado de estados de cuenta y morosidad sin almacenar datos derivados inconsistentes.
+- **Egresos y Contabilidad:** Registro de gastos, comprobantes y reportes financieros básicos.
+- **Interfaz Moderna y Adaptable (PWA):** Aplicación web responsiva optimizada para equipos de escritorio y dispositivos móviles.
 
-## Fuente de verdad y discrepancias
+---
 
-El informe `INFORME PROYECTO IS702(1).md` es la fuente de requisitos levantados y del diseño académico. Este paquete agrega decisiones posteriores confirmadas en conversación, en especial:
-- todos los miembros autorizados de la junta pueden usar el sistema según su rol;
-- tesorería es el usuario operativo principal y prioridad de diseño;
-- no se aceptan pagos parciales;
-- se incorpora multi-junta desde la primera versión, aunque inicialmente exista una sola junta;
-- `lugares` será jerárquica y recursiva;
-- no se implementan ahora portal público de abonados, bot de WhatsApp, GIS completo ni microservicios.
+## Arquitectura y Stack Tecnológico
 
-Cuando haya contradicción, no la resuelvas silenciosamente: consulta `docs/DECISIONS.md`, documenta la discrepancia y solicita confirmación si cambia dinero, permisos, integridad o alcance.
+El sistema se estructura como un **monolito modular** en capas bien definidas:
+
+- **Backend:** 
+  - Python 3.14+
+  - FastAPI / Starlette
+  - SQLAlchemy 2 (ORM declarativo)
+  - Alembic (Migraciones de base de datos)
+  - Pydantic 2 (Validación robusta, manejo estricto de montos monetarios con tipos `Decimal`)
+  - PostgreSQL & Psycopg 3
+  - Pytest (Pruebas unitarias e integración)
+- **Frontend:**
+  - React 19
+  - TypeScript & Vite
+  - Tailwind CSS
+  - TanStack Query
+  - Vitest & Playwright (Pruebas E2E y unitarias)
+
+---
+
+## Estructura del Repositorio
+
+```text
+├── backend/                  # API REST modular en FastAPI
+│   ├── app/
+│   │   ├── api/              # Endpoints y rutas
+│   │   ├── core/             # Configuración y seguridad
+│   │   └── modules/          # Módulos de dominio (identity, billing, income, etc.)
+│   ├── migrations/           # Migraciones versionadas con Alembic
+│   └── tests/                # Pruebas de backend
+├── frontend/                 # Interfaz de usuario React / PWA
+│   ├── src/                  # Componentes, vistas y lógica de cliente
+│   ├── tests/                # Pruebas unitarias (Vitest)
+│   └── e2e/                  # Pruebas end-to-end (Playwright)
+├── docs/                     # Documentación técnica, arquitectura y reglas de negocio
+└── archivos/                 # Almacenamiento local de recibos y documentos adjuntos
+```
+
+---
+
+## Documentación Técnica
+
+Toda la documentación del proyecto se encuentra en el directorio [docs/](docs/):
+
+- [`PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) — Alcance, contexto y prioridades.
+- [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Arquitectura y diseño modular.
+- [`BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) — Reglas operativas y financieras.
+- [`ROLES_AND_PERMISSIONS.md`](docs/ROLES_AND_PERMISSIONS.md) — Matriz de permisos y roles por junta.
+- [`DATABASE.md`](docs/DATABASE.md) — Esquema de datos y estrategia multi-junta.
+- [`SECURITY.md`](docs/SECURITY.md) y [`TESTING.md`](docs/TESTING.md) — Controles de seguridad y estrategia de pruebas.
+- [`DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Guía de despliegue y operación.
+- [`CHANGELOG.md`](docs/CHANGELOG.md) — Historial de versiones y cambios.
+
+---
+
+## Puesta en Marcha (Desarrollo)
+
+1. **Clonar el repositorio:**
+   ```bash
+   git clone https://github.com/tu-usuario/sgaf.git
+   cd sgaf
+   ```
+
+2. **Configurar el Backend:**
+   ```bash
+   cd backend
+   python -m venv venv
+   source venv/bin/activate  # En Windows: venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+
+3. **Configurar variables de entorno:**
+   Copiar `.env.example` a `.env` y ajustar las credenciales de PostgreSQL.
+
+4. **Ejecutar migraciones y servidor de desarrollo:**
+   ```bash
+   alembic upgrade head
+   uvicorn app.main:app --reload
+   ```
+
+5. **Configurar y ejecutar el Frontend:**
+   ```bash
+   cd ../frontend
+   npm install
+   npm run dev
+   ```
+
+---
+
+## Licencia
+
+Este proyecto se distribuye bajo los términos especificados en la licencia del repositorio.
