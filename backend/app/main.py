@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import os
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import api_v1
 from app.core.db import _cargar_env
+from app.core.frontend import respuesta_frontend
+from app.core.logging_config import configurar_logging
 
 
 def _activo(clave: str) -> bool:
@@ -21,13 +24,16 @@ def _activo(clave: str) -> bool:
 # primer uso): CORS_ORIGINS y SGAF_DOCS viven ahí.
 _cargar_env()
 
+# Logs en JSON en stdout (Fase 13): un evento por línea, sin secretos.
+configurar_logging()
+
 # Documentación pública de la API (esquema, no datos). Cerrada por defecto
 # fuera de desarrollo: SGAF_DOCS=true la habilita (D-065).
 _docs = _activo("SGAF_DOCS")
 
 app = FastAPI(
     title="SGAF — API",
-    version="0.1.13",
+    version="0.1.14",
     docs_url="/docs" if _docs else None,
     redoc_url="/redoc" if _docs else None,
     openapi_url="/openapi.json" if _docs else None,
@@ -67,3 +73,15 @@ async def cabeceras_seguridad(
 
 
 app.include_router(api_v1)
+
+# Frontend estático desde el mismo origen (Fase 13, D-067): solo si
+# SGAF_FRONTEND_DIR apunta a un directorio compilado (producción). Se
+# registra al final: las rutas de la API tienen prioridad por orden.
+_dir_frontend = os.environ.get("SGAF_FRONTEND_DIR", "").strip()
+if _dir_frontend:
+    _ruta_frontend = Path(_dir_frontend)
+    if _ruta_frontend.is_dir():
+
+        @app.get("/{ruta:path}", include_in_schema=False)
+        def _frontend(ruta: str) -> Response:
+            return respuesta_frontend(_ruta_frontend, ruta)

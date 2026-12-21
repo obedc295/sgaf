@@ -1,0 +1,21 @@
+# Contexto mínimo para la imagen de producción (Fase 13).
+.git
+.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+backend/tests
+archivos
+backups
+datos_reales
+docs
+prompts
+AGENTS.md
+.env
+.env.*
+*.log
+esquema_sgaf.sql

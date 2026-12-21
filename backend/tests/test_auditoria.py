@@ -120,9 +120,11 @@ def test_crea_tarifa_audita_y_desactiva_la_anterior(cliente: TestClient, engine:
     filas = _acciones(engine, ids["junta_id"], "CREA_TARIFA")
     assert len(filas) == 2
     assert all(f.id_usuario is not None for f in filas)
-    assert filas[0].datos["desactivadas"] == []
-    assert primera.json()["id_tarifa"] in filas[1].datos["desactivadas"]
-    assert filas[1].datos["cargo_base"] == "120.00"
+    datos1, datos2 = filas[0].datos, filas[1].datos
+    assert datos1 is not None and datos2 is not None
+    assert datos1["desactivadas"] == []
+    assert primera.json()["id_tarifa"] in datos2["desactivadas"]
+    assert datos2["cargo_base"] == "120.00"
 
 
 def test_crea_egreso_con_comprobante_audita_ambos(cliente: TestClient, engine: Engine) -> None:
@@ -158,12 +160,16 @@ def test_crea_egreso_con_comprobante_audita_ambos(cliente: TestClient, engine: E
     assert len(egresos) == 1
     assert egresos[0].id_registro == id_egreso
     assert egresos[0].id_usuario is not None
-    assert egresos[0].datos["monto"] == "350.50"
+    datos_egreso = egresos[0].datos
+    assert datos_egreso is not None
+    assert datos_egreso["monto"] == "350.50"
 
     comprobantes = _acciones(engine, ids["junta_id"], "CREA_COMPROBANTE")
     assert len(comprobantes) == 1
     assert comprobantes[0].id_registro == respuesta.json()["comprobante"]["id_comprobante"]
-    assert comprobantes[0].datos["origen"] == "egreso"
+    datos_comp = comprobantes[0].datos
+    assert datos_comp is not None
+    assert datos_comp["origen"] == "egreso"
 
 
 def test_crea_lugar_audita_el_alta_manual(cliente: TestClient, engine: Engine) -> None:
@@ -182,7 +188,9 @@ def test_crea_lugar_audita_el_alta_manual(cliente: TestClient, engine: Engine) -
     assert len(filas) == 1
     assert filas[0].id_registro == respuesta.json()["id_lugar"]
     assert filas[0].id_usuario is not None
-    assert filas[0].datos["tipo_lugar"] == "BARRIO"
+    datos_lugar = filas[0].datos
+    assert datos_lugar is not None
+    assert datos_lugar["tipo_lugar"] == "BARRIO"
 
 
 def test_conciliacion_se_audita_con_nombre_consistente(cliente: TestClient, engine: Engine) -> None:

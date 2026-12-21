@@ -1,0 +1,68 @@
+# Stack de producción de SGAF (Fase 13, D-067).
+#
+# Aísla volúmenes y contenedores del entorno de desarrollo con `name`.
+# Todos los comandos usan el archivo de entorno de producción:
+#
+#   cp .env.prod.example .env.prod   # completar secretos (nunca en Git)
+#   docker compose --env-file .env.prod -f compose.prod.yaml up -d --build
+#
+# Checklist, TLS, respaldos y actualizaciones: docs/DEPLOYMENT.md.
+name: sgaf-prod
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sgaf}
+      POSTGRES_USER: ${POSTGRES_USER:-sgaf}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env.prod}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-sgaf} -d $${POSTGRES_DB:-sgaf}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    # Sin puertos públicos: solo la red interna del proyecto.
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    environment:
+      # La URL apunta al servicio `postgres` dentro de la red del compose.
+      # El password no debe contener `$` ni espacios (interpolación de compose).
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sgaf}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sgaf}
+      ARCHIVOS_DIR: /archivos
+      SGAF_FRONTEND_DIR: /app/frontend/dist
+      SGAF_DOCS: "false"
+      CORS_ORIGINS: ""
+    volumes:
+      - archivos:/archivos
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Sin puertos públicos: Caddy hace de proxy (red del compose).
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${SGAF_PUERTO_HTTP:-80}:80"
+      - "${SGAF_PUERTO_HTTPS:-443}:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  pgdata:
+  archivos:
+  caddy_data:
+  caddy_config:
