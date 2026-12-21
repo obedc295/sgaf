@@ -31,4 +31,4 @@ def crear_tarifa(
 ) -> TarifaSalida:
     """Crea la nueva tarifa vigente; las anteriores quedan desactivadas."""
     assert sesion.junta_id is not None
-    return servicio.crear_tarifa(db, sesion.junta_id, datos)
+    return servicio.crear_tarifa(db, sesion.junta_id, sesion.id_usuario, datos)

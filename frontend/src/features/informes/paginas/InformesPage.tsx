@@ -297,7 +297,7 @@ function Desglose({
             <li key={f.id_concepto} className="flex items-center justify-between gap-3 py-2">
               <span className="text-slate-700">
                 {f.concepto}{' '}
-                <span className="text-xs text-slate-400">({f.cantidad})</span>
+                <span className="text-xs text-slate-500">({f.cantidad})</span>
               </span>
               <span className={`font-medium text-slate-900 ${CLASE_MONTO}`}>
                 {formatoMonto(f.monto)}
@@ -517,7 +517,7 @@ function SeccionConciliacion({
                   </span>
                 </div>
                 {c.observaciones && <p className="text-xs text-slate-600">{c.observaciones}</p>}
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   Registrada: {new Date(c.creado_en).toLocaleDateString('es-HN')}
                 </p>
               </li>

@@ -10,6 +10,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit import registrar_auditoria
 from app.models import EstadoPegue, Lugar
 from app.schemas.lugares import LugarEntrada, LugarSalida
 
@@ -39,9 +40,19 @@ def listar_lugares(db: Session, junta_id: int) -> list[LugarSalida]:
     return [salida(lugar) for lugar in filas]
 
 
-def crear_lugar(db: Session, junta_id: int, entrada: LugarEntrada) -> LugarSalida:
+def crear_lugar(db: Session, junta_id: int, id_usuario: int, entrada: LugarEntrada) -> LugarSalida:
     """Alta de un lugar (CU-02 5a) en la jerarquía propia."""
     id_lugar = resolver_lugar(db, junta_id, None, entrada)
+    assert id_lugar is not None
+    registrar_auditoria(
+        db,
+        junta_id=junta_id,
+        tabla="lugares",
+        id_registro=id_lugar,
+        accion="CREA_LUGAR",
+        id_usuario=id_usuario,
+        datos={"ubicacion": entrada.ubicacion, "tipo_lugar": entrada.tipo_lugar},
+    )
     db.commit()
     lugar = db.get(Lugar, id_lugar)
     assert lugar is not None

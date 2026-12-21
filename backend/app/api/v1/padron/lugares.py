@@ -31,7 +31,7 @@ def crear_lugar(
 ) -> LugarSalida:
     """Registra un lugar (CU-02 5a): alta de hoja en la jerarquía propia."""
     assert sesion.junta_id is not None
-    return servicio.crear_lugar(db, sesion.junta_id, entrada)
+    return servicio.crear_lugar(db, sesion.junta_id, sesion.id_usuario, entrada)
 
 
 @router.get("/estados-conexion")

@@ -11,9 +11,11 @@ test.describe('responsive (guía UI/UX: móvil primero)', () => {
 
     // El cajón está fuera de pantalla hasta abrirlo
     await expect(botonMenu).toBeVisible()
+    await expect(botonMenu).toHaveAttribute('aria-expanded', 'false')
     await expect(nav).not.toBeInViewport()
 
     await botonMenu.click()
+    await expect(botonMenu).toHaveAttribute('aria-expanded', 'true')
     await expect(nav).toBeInViewport()
     await expect(nav.getByRole('link', { name: 'Abonados y conexiones' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Cerrar menú' })).toBeVisible()
@@ -21,7 +23,10 @@ test.describe('responsive (guía UI/UX: móvil primero)', () => {
     // Navegar cierra el cajón
     await nav.getByRole('link', { name: 'Mora y estado de cuenta' }).click()
     await expect(page.getByRole('heading', { name: 'Mora y estado de cuenta' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Abrir menú' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Abrir menú' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
 
     // Saltar al contenido (accesibilidad)
     await expect(page.getByRole('link', { name: 'Saltar al contenido' })).toHaveCount(1)

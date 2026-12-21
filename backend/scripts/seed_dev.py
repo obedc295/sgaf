@@ -262,17 +262,21 @@ def sembrar(session: Session) -> dict[str, int]:
         )
         conteos["configuracion"] = 1
 
-    # Usuario de desarrollo local (solo con SGAF_DEV_PASSWORD; nunca en prod)
+    # Usuarios de desarrollo local (solo con SGAF_DEV_PASSWORD; nunca en prod).
+    # `admin` (ADMIN_JUNTA) existe para probar flujos con `importar_datos`
+    # y `gestionar_usuarios`, que TESORERIA no tiene (D-061).
     password_dev = os.environ.get("SGAF_DEV_PASSWORD")
     if password_dev:
-        usuario_existente = session.scalar(
-            select(Usuario).where(Usuario.nombre_usuario == "tesoreria")
-        )
-        if usuario_existente is None:
-            from app.core.security import hash_password
+        from app.core.security import hash_password
 
+        for nombre_dev, rol_dev in (("tesoreria", "TESORERIA"), ("admin", "ADMIN_JUNTA")):
+            usuario_existente = session.scalar(
+                select(Usuario).where(Usuario.nombre_usuario == nombre_dev)
+            )
+            if usuario_existente is not None:
+                continue
             usuario = Usuario(
-                nombre_usuario="tesoreria",
+                nombre_usuario=nombre_dev,
                 password_hash=hash_password(password_dev),
                 activo=True,
             )
@@ -282,13 +286,13 @@ def sembrar(session: Session) -> dict[str, int]:
                 UsuarioJunta(
                     junta_id=junta.id_junta,
                     id_usuario=usuario.id_usuario,
-                    id_rol=roles["TESORERIA"].id_rol,
+                    id_rol=roles[rol_dev].id_rol,
                     id_persona=None,
                     estado="ACTIVA",
                     fecha_incorporacion=date(2026, 1, 1),
                 )
             )
-            conteos["usuarios"] = 1
+            conteos["usuarios"] = conteos.get("usuarios", 0) + 1
 
     session.commit()
     return conteos

@@ -155,7 +155,7 @@ def crear(
         junta_id=junta_id,
         tabla="conciliaciones",
         id_registro=registro.id_conciliacion,
-        accion="CREA",
+        accion="CREA_CONCILIACION",
         id_usuario=id_usuario,
         datos={
             "periodo": f"{datos.fecha_desde.isoformat()} a {datos.fecha_hasta.isoformat()}",

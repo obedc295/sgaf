@@ -351,14 +351,14 @@ export function AbonadosPage() {
                     </td>
                     <td className="px-4 py-3">
                       {fila.conexiones.length === 0 ? (
-                        <span className="text-xs text-slate-400">Sin conexiones</span>
+                        <span className="text-xs text-slate-500">Sin conexiones</span>
                       ) : (
                         <ul className="flex flex-col gap-1.5">
                           {fila.conexiones.map((c) => (
                             <li key={c.id_pegue} className="flex flex-wrap items-center gap-2 text-xs">
                               <EtiquetaEstadoConexion estado={c.estado} cortada={c.cortada} />
                               <span className="text-slate-700">{c.ubicacion ?? 'Sin lugar'}</span>
-                              <span className="text-slate-400">
+                              <span className="text-slate-500">
                                 {c.num_personas === null
                                   ? 'personas sin registrar'
                                   : `${c.num_personas} persona(s)`}

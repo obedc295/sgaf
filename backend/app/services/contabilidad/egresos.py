@@ -143,6 +143,19 @@ def crear_comprobante(
 ) -> ComprobanteSalida:
     """CU-05 paso 3: registra el comprobante de respaldo (RNF-04)."""
     fila = _nuevo_comprobante(db, junta_id, id_usuario, datos)
+    registrar_auditoria(
+        db,
+        junta_id=junta_id,
+        tabla="comprobantes_egreso",
+        id_registro=fila.id_comprobante,
+        accion="CREA_COMPROBANTE",
+        id_usuario=id_usuario,
+        datos={
+            "fecha": datos.fecha.isoformat(),
+            "numero_documento": datos.numero_documento,
+            "proveedor": datos.proveedor,
+        },
+    )
     db.commit()
     return _comprobante_salida(db, fila)
 
@@ -296,6 +309,20 @@ def crear_egreso(db: Session, junta_id: int, id_usuario: int, datos: EgresoEntra
     else:
         assert datos.comprobante is not None
         comprobante = _nuevo_comprobante(db, junta_id, id_usuario, datos.comprobante)
+        registrar_auditoria(
+            db,
+            junta_id=junta_id,
+            tabla="comprobantes_egreso",
+            id_registro=comprobante.id_comprobante,
+            accion="CREA_COMPROBANTE",
+            id_usuario=id_usuario,
+            datos={
+                "fecha": datos.comprobante.fecha.isoformat(),
+                "numero_documento": datos.comprobante.numero_documento,
+                "proveedor": datos.comprobante.proveedor,
+                "origen": "egreso",
+            },
+        )
 
     if datos.fecha > date.today():
         raise HTTPException(status_code=400, detail="La fecha del egreso no puede ser futura.")
@@ -315,6 +342,20 @@ def crear_egreso(db: Session, junta_id: int, id_usuario: int, datos: EgresoEntra
         creado_por=id_usuario,
     )
     db.add(fila)
+    db.flush()
+    registrar_auditoria(
+        db,
+        junta_id=junta_id,
+        tabla="egresos",
+        id_registro=fila.id_egreso,
+        accion="CREA_EGRESO",
+        id_usuario=id_usuario,
+        datos={
+            "monto": str(datos.monto),
+            "fecha": datos.fecha.isoformat(),
+            "id_comprobante": comprobante.id_comprobante,
+        },
+    )
     db.commit()
     return _egreso_salida(db, fila)
 

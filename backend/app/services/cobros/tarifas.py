@@ -14,6 +14,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit import registrar_auditoria
 from app.models import Tarifa
 from app.schemas.cobros import TarifaEntrada, TarifaSalida
 
@@ -43,7 +44,7 @@ def listar_tarifas(db: Session, junta_id: int) -> list[TarifaSalida]:
     return [a_salida(t) for t in filas]
 
 
-def crear_tarifa(db: Session, junta_id: int, datos: TarifaEntrada) -> TarifaSalida:
+def crear_tarifa(db: Session, junta_id: int, id_usuario: int, datos: TarifaEntrada) -> TarifaSalida:
     """Crea la nueva tarifa vigente y desactiva las anteriores de la junta."""
     if datos.cargo_base < 0 or datos.valor_x_persona < 0:
         raise HTTPException(status_code=400, detail="Los montos no pueden ser negativos.")
@@ -69,6 +70,21 @@ def crear_tarifa(db: Session, junta_id: int, datos: TarifaEntrada) -> TarifaSali
         activa=True,
     )
     db.add(tarifa)
+    db.flush()
+    registrar_auditoria(
+        db,
+        junta_id=junta_id,
+        tabla="tarifas",
+        id_registro=tarifa.id_tarifa,
+        accion="CREA_TARIFA",
+        id_usuario=id_usuario,
+        datos={
+            "cargo_base": str(datos.cargo_base),
+            "valor_x_persona": str(datos.valor_x_persona),
+            "vigente_desde": datos.vigente_desde.isoformat(),
+            "desactivadas": [t.id_tarifa for t in anteriores],
+        },
+    )
     db.commit()
     db.refresh(tarifa)
     return a_salida(tarifa)

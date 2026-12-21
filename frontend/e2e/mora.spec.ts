@@ -133,6 +133,8 @@ test.describe('mora y estado de cuenta (Fase 08)', () => {
     await dialogo.getByRole('button', { name: 'Confirmar anulación' }).click()
 
     await expect(page.getByText(/Ingreso anulado/)).toBeVisible()
-    await expect(page.getByText('Anulado', { exact: true }).first()).toBeVisible()
+    await expect(
+      page.getByText('Anulado', { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible()
   })
 })
