@@ -39,8 +39,11 @@ if [ -z "${DATABASE_URL:-}" ] && [ -f "$RAIZ/.env" ]; then
 fi
 export DATABASE_URL="${DATABASE_URL:-}"
 
-# pg_dump no entiende el sufijo de driver de SQLAlchemy (+psycopg).
-URL_PG="${DATABASE_URL//+psycopg:/postgresql:}"
+# pg_dump/psql (libpq) no entienden el esquema de SQLAlchemy
+# `postgresql+psycopg://…`: hay que dejar `postgresql://…`.
+# Ojo: reemplazar `+psycopg:` por `postgresql:` duplicaba el prefijo
+# (`postgresqlpostgresql://…`) y pg_dump parseaba mal la BD.
+URL_PG="$(printf '%s' "$DATABASE_URL" | sed -E 's/\+[A-Za-z0-9_]+:/:/')"
 
 # Base y usuario: la URL es la fuente de verdad (la que usa la aplicación,
 # p. ej. sgaf_pytest durante las pruebas); POSTGRES_* solo sirve como

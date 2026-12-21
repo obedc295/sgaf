@@ -41,7 +41,9 @@ if [ -z "${DATABASE_URL:-}" ] && [ -f "$RAIZ/.env" ]; then
 fi
 export DATABASE_URL="${DATABASE_URL:-}"
 
-URL_PG="${DATABASE_URL//+psycopg:/postgresql:}"
+# Mismo saneo que backup.sh: `postgresql+psycopg://` → `postgresql://`
+# (libpq no acepta el sufijo del driver de SQLAlchemy).
+URL_PG="$(printf '%s' "$DATABASE_URL" | sed -E 's/\+[A-Za-z0-9_]+:/:/')"
 if [ -n "$URL_PG" ]; then
   DB_USUARIO="$(printf '%s' "$URL_PG" | sed -E 's|^[^/]*//([^:/]*).*|\1|')"
 else
