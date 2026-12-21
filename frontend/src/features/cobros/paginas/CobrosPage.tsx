@@ -26,6 +26,7 @@ import {
 } from '../../abonados/componentes/campos'
 
 const POR_PAGINA = 20
+const POR_PAGINA_CONEXIONES = 10
 type Pestana = 'cobrar' | 'generar' | 'recibos'
 
 const PESTANAS: { id: Pestana; etiqueta: string }[] = [
@@ -46,16 +47,23 @@ export function CobrosPage() {
   const [pestana, setPestana] = useState<Pestana>('cobrar')
   const [texto, setTexto] = useState('')
   const [q, setQ] = useState('')
+  const [pagina, setPagina] = useState(1)
   const [tarifasAbiertas, setTarifasAbiertas] = useState(false)
 
   const { data: conexiones, isPending, isError, refetch } = useConexiones(
-    useMemo(() => ({ q: q || undefined, por_pagina: 10 }), [q]),
+    useMemo(() => ({ q: q || undefined, pagina, por_pagina: POR_PAGINA_CONEXIONES }), [q, pagina]),
   )
 
   const alBuscar = (e: FormEvent) => {
     e.preventDefault()
     setQ(texto.trim())
+    setPagina(1)
   }
+
+  const totalPaginasConexiones = Math.max(
+    1,
+    Math.ceil((conexiones?.total ?? 0) / POR_PAGINA_CONEXIONES),
+  )
 
   return (
     <div className="flex flex-col gap-4">
@@ -118,6 +126,7 @@ export function CobrosPage() {
                 onClick={() => {
                   setTexto('')
                   setQ('')
+                  setPagina(1)
                 }}
                 disabled={!q}
                 className={CLASE_BOTON_SECUNDARIO}
@@ -218,6 +227,33 @@ export function CobrosPage() {
                   </tbody>
                 </table>
               </div>
+
+              {conexiones.total > POR_PAGINA_CONEXIONES && (
+                <nav
+                  aria-label="Paginación"
+                  className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600"
+                >
+                  <button
+                    type="button"
+                    className={CLASE_BOTON_SECUNDARIO}
+                    disabled={pagina <= 1}
+                    onClick={() => setPagina((p) => Math.max(1, p - 1))}
+                  >
+                    Anterior
+                  </button>
+                  <span className="text-center text-xs sm:text-sm">
+                    Página {pagina} de {totalPaginasConexiones} ({conexiones.total} conexiones)
+                  </span>
+                  <button
+                    type="button"
+                    className={CLASE_BOTON_SECUNDARIO}
+                    disabled={pagina >= totalPaginasConexiones}
+                    onClick={() => setPagina((p) => p + 1)}
+                  >
+                    Siguiente
+                  </button>
+                </nav>
+              )}
             </>
           )}
         </section>

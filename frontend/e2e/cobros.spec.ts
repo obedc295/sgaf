@@ -97,4 +97,21 @@ test.describe('cobros y recibos (Fase 07)', () => {
     await page.getByRole('button', { name: 'Buscar', exact: true }).click()
     await expect(page.getByText('Sin resultados')).toBeVisible()
   })
+
+  test('la tabla de conexiones pagina cuando hay más de 10', async ({ page }) => {
+    await iniciarSesion(page)
+    await page
+      .getByRole('navigation', { name: 'Menú principal' })
+      .getByRole('link', { name: 'Cobros y recibos' })
+      .click()
+
+    // La pestaña «Cobrar» lista las conexiones con su propio paginador.
+    const nav = page.getByRole('navigation', { name: 'Paginación' })
+    await expect(nav).toBeVisible()
+    await expect(nav.getByText(/Página 1 de \d+ \(\d+ conexiones\)/)).toBeVisible()
+
+    await nav.getByRole('button', { name: 'Siguiente' }).click()
+    await expect(nav.getByText(/Página 2 de \d+ \(\d+ conexiones\)/)).toBeVisible()
+    await expect(page.getByRole('table')).toBeVisible()
+  })
 })

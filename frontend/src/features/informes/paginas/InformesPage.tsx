@@ -255,16 +255,23 @@ function Tarjeta({
   titulo,
   valor,
   acento = 'slate',
+  compacto = false,
 }: {
   titulo: string
   valor: string
   acento?: 'slate' | 'teal'
+  /** Valor largo (fechas) que debe envolver en vez de desbordar la tarjeta. */
+  compacto?: boolean
 }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <p className="text-xs font-semibold uppercase text-slate-500">{titulo}</p>
       <p
-        className={`mt-1 text-xl font-semibold ${CLASE_MONTO} ${acento === 'teal' ? 'text-teal-800' : 'text-slate-900'}`}
+        className={
+          compacto
+            ? 'mt-1 text-base font-semibold break-words text-slate-900'
+            : `mt-1 text-xl font-semibold ${CLASE_MONTO} ${acento === 'teal' ? 'text-teal-800' : 'text-slate-900'}`
+        }
       >
         {valor}
       </p>
@@ -394,6 +401,7 @@ function SeccionConciliacion({
           <Tarjeta
             titulo="Período propuesto"
             valor={`${preview.data.fecha_desde} → ${preview.data.fecha_hasta}`}
+            compacto
           />
           <Tarjeta
             titulo="Total del sistema"

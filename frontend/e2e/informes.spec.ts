@@ -43,6 +43,13 @@ test.describe('informes y exportaciones (Fase 10)', () => {
 
     const total = page.getByLabel('Total según talonarios')
     await expect(total).toBeVisible()
+
+    // El período propuesto debe caber en su tarjeta (no se sale de la caja).
+    // El mismo texto aparece en el historial: se toma la tarjeta (primera en el DOM).
+    const periodo = page.getByText(/^\d{4}-\d{2}-\d{2} → \d{4}-\d{2}-\d{2}$/).first()
+    await expect(periodo).toBeVisible()
+    expect(await periodo.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
+
     // El servidor propone el período y el total del sistema; igualarlos
     // da diferencia cero (sin observaciones obligatorias).
     const placeholder = await total.getAttribute('placeholder')
