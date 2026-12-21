@@ -230,8 +230,12 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Smoke test de la imagen (sin base de datos)
+        # DATABASE_URL solo satisface la validación al importar app.core.db;
+        # el smoke test no abre conexión a PostgreSQL.
         run: |
-          docker run --rm --entrypoint python sgaf:ci -c "
+          docker run --rm \
+            -e DATABASE_URL=postgresql+psycopg://ci:ci@localhost:5432/ci \
+            --entrypoint python sgaf:ci -c "
           from pathlib import Path
           from app.main import app
           assert Path('/app/frontend/dist/index.html').is_file(), 'falta frontend/dist/index.html'
