@@ -1,0 +1,77 @@
+name: Seguridad e higiene
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    # Todos los lunes a las 08:00 UTC (revisión de vulnerabilidades conocidas).
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archivos-privados:
+    name: Verificar que no haya archivos privados en Git
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Comprobar archivos rastreados por Git
+        run: |
+          set -euo pipefail
+          prohibidos="$(
+            git ls-files \
+              | grep -Ev '^\.env\.(prod\.)?example$' \
+              | grep -E '^(\.env(\..+)?|docs/.*|AGENTS\.md|prompts/.*|esquema_sgaf\.sql|backups/.*|archivos/.*|datos_reales/.*|.*\.(db|sqlite|sqlite3|dump))$' \
+              || true
+          )"
+          if [ -n "$prohibidos" ]; then
+            echo "ERROR: Se detectaron archivos privados o internos rastreados por Git:"
+            echo "$prohibidos"
+            exit 1
+          fi
+          echo "OK: ningún archivo privado o interno rastreado."
+
+  dependencias-backend:
+    name: Auditoría de dependencias Python (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Ejecutar pip-audit
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          pip-audit -r backend/requirements.txt --desc
+
+  dependencias-frontend:
+    name: Auditoría de dependencias Node (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Ejecutar npm audit (solo producción, nivel high+)
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high

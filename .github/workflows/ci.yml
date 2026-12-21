@@ -1,0 +1,240 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, tipos y pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: sgaf
+          POSTGRES_USER: sgaf
+          POSTGRES_PASSWORD: sgaf_local_dev
+        ports:
+          # conftest.py, test_migrations.py y test_backup.py usan localhost:5433.
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U sgaf -d sgaf"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      DATABASE_URL: postgresql+psycopg://sgaf:sgaf_local_dev@localhost:5433/sgaf
+      # backend/scripts/restaurar.sh llama a `pg_restore -d <base>` sin URL;
+      # estas variables libpq evitan que intente conectarse por socket local.
+      PGHOST: localhost
+      PGPORT: "5433"
+      PGUSER: sgaf
+      PGPASSWORD: sgaf_local_dev
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Instalar cliente PostgreSQL 17 (para test_backup.py)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Instalar dependencias de backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      - name: Verificar formato (ruff format)
+        working-directory: backend
+        run: ruff format --check .
+
+      - name: Verificar lint (ruff check)
+        working-directory: backend
+        run: ruff check .
+
+      - name: Verificar tipos (mypy)
+        working-directory: backend
+        run: mypy app scripts tests migrations/env.py
+
+      - name: Ejecutar pruebas (pytest)
+        working-directory: backend
+        run: pytest
+
+  frontend:
+    name: Frontend (lint, tipos, pruebas y build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar lint (oxlint)
+        run: npm run lint
+
+      - name: Verificar tipos (tsc)
+        run: npm run typecheck
+
+      - name: Ejecutar pruebas unitarias (vitest)
+        run: npm run test
+
+      - name: Compilar aplicación (vite build)
+        run: npm run build
+
+  e2e:
+    name: Pruebas E2E y accesibilidad (Playwright)
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: sgaf
+          POSTGRES_USER: sgaf
+          POSTGRES_PASSWORD: sgaf_local_dev
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U sgaf -d sgaf"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      DATABASE_URL: postgresql+psycopg://sgaf:sgaf_local_dev@localhost:5433/sgaf
+      SGAF_DEV_PASSWORD: sgaf_dev_2026
+      SGAF_E2E_USUARIO: tesoreria
+      SGAF_E2E_PASSWORD: sgaf_dev_2026
+      SGAF_DOCS: "false"
+      CORS_ORIGINS: http://localhost:5174,http://127.0.0.1:5174
+      ARCHIVOS_DIR: /tmp/sgaf_e2e_archivos
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Crear entorno .venv del backend
+        # frontend/playwright.config.ts levanta uvicorn desde ../.venv/bin/python3.
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/pip install -r backend/requirements.txt
+
+      - name: Aplicar migraciones y semillas de desarrollo
+        working-directory: backend
+        run: |
+          mkdir -p "$ARCHIVOS_DIR"
+          ../.venv/bin/python -m alembic upgrade head
+          ../.venv/bin/python scripts/seed_dev.py
+
+      - name: Instalar dependencias de frontend y Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Ejecutar pruebas E2E
+        working-directory: frontend
+        run: npm run e2e
+
+      - name: Subir evidencia en caso de fallo
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  docker:
+    name: Build de imagen de producción (sin push)
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Validar compose.prod.yaml
+        run: |
+          cp .env.prod.example .env.prod
+          docker compose --env-file .env.prod -f compose.prod.yaml config --quiet
+          rm -f .env.prod
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construir imagen multi-stage
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          load: true
+          tags: sgaf:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test de la imagen (sin base de datos)
+        run: |
+          docker run --rm --entrypoint python sgaf:ci -c "
+          from pathlib import Path
+          from app.main import app
+          assert Path('/app/frontend/dist/index.html').is_file(), 'falta frontend/dist/index.html'
+          assert app.docs_url is None, 'docs_url debe estar deshabilitado en producción'
+          print('Smoke test OK:', app.title, app.version)
+          "
