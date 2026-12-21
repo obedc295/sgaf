@@ -1,0 +1,17 @@
+# Imagen de DESARROLLO (Fase 13+): solo dependencias Python.
+# El código se monta por volumen desde compose.yaml (servicio `app`).
+# Producción usa el Dockerfile de la raíz (multi-stage con frontend).
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+# El código llega por volumen desde compose (./backend:/app).
+EXPOSE 8001
+
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--reload"]
