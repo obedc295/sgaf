@@ -18,10 +18,15 @@ import {
   CLASE_INPUT,
 } from '../../abonados/componentes/campos'
 
-const ANIO = String(new Date().getFullYear())
-const MES = String(new Date().getMonth() + 1)
-const ANIO_ACTUAL = Number(ANIO)
-const MES_ACTUAL = Number(MES)
+
+const HOY = new Date()
+const ANIO = String(HOY.getFullYear())
+const MES = String(HOY.getMonth() + 1)
+const DIA = String(HOY.getDate())
+
+const ANIO_ACTUAL = HOY.getFullYear()
+const MES_ACTUAL = HOY.getMonth() + 1
+const DIA_ACTUAL = HOY.getDate()
 
 /** Generación del período (CU-03 2a): primero calcula, luego confirma. */
 export function FormGenerar({ onExito }: { onExito?: () => void }) {
@@ -38,13 +43,20 @@ export function FormGenerar({ onExito }: { onExito?: () => void }) {
     formState: { errors, isSubmitting },
   } = useForm<DatosGeneracion>({
     resolver: zodResolver(esquemaGeneracion),
-    defaultValues: { anio: ANIO, mes: MES },
+    defaultValues: { anio: ANIO, mes: MES, dia: DIA },
   })
 
   // Mes máximo permitido: si el año elegido es el actual, hasta el mes actual.
   const valores = useWatch({ control })
   const anioElegido = Number(valores.anio) || ANIO_ACTUAL
+  const mesElegido = Number(valores.mes) || MES_ACTUAL
   const maxMes = anioElegido >= ANIO_ACTUAL ? MES_ACTUAL : 12
+
+  const diasEnMes = new Date(anioElegido, mesElegido, 0).getDate()
+  const esMesActual = anioElegido === ANIO_ACTUAL && mesElegido === MES_ACTUAL
+  const maxDia = esMesActual ? Math.min(diasEnMes, DIA_ACTUAL) : diasEnMes
+
+
 
   const alCalcular = async () => {
     setErrorServidor(null)
@@ -73,7 +85,7 @@ export function FormGenerar({ onExito }: { onExito?: () => void }) {
     <form onSubmit={handleSubmit(alGenerar)} noValidate className="flex flex-col gap-4">
       <AlertaError mensaje={errorServidor} />
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
           <label htmlFor="gen-anio" className="mb-1 block text-sm font-medium text-slate-700">
             Año *
@@ -94,6 +106,8 @@ export function FormGenerar({ onExito }: { onExito?: () => void }) {
             </p>
           )}
         </div>
+
+
         <div>
           <label htmlFor="gen-mes" className="mb-1 block text-sm font-medium text-slate-700">
             Mes *
@@ -114,9 +128,39 @@ export function FormGenerar({ onExito }: { onExito?: () => void }) {
             </p>
           )}
         </div>
+
+        <div>
+          <label htmlFor="gen-dia" className="mb-1 block text-sm font-medium text-slate-700">
+            Día *
+          </label>
+          <input
+            id="gen-dia"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={maxDia}
+            aria-invalid={!!errors.dia}
+            className={CLASE_INPUT}
+            {...register('dia')}
+          />
+          {errors.dia && (
+            <p role="alert" className={CLASE_ERROR}>
+              {errors.dia.message}
+            </p>
+          )}
+        </div>
       </div>
 
-      <div className="flex gap-2">
+
+
+
+
+
+
+
+
+
+      <div className="grid grid-cols-2 gap-2 sm:flex">
         <button
           type="button"
           onClick={() => void alCalcular()}
@@ -134,27 +178,31 @@ export function FormGenerar({ onExito }: { onExito?: () => void }) {
         </button>
       </div>
 
-      {datos && (
-        <output aria-live="polite" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-          Se crearían <strong>{datos.a_crear}</strong> mensualidades por{' '}
-          <strong>{formatoMonto(datos.total)}</strong>
-          {datos.ya_existentes > 0 && <> · {datos.ya_existentes} ya existen en el período</>}
-          {datos.sin_personas > 0 && (
-            <> · {datos.sin_personas} conexiones sin número de personas (solo se omiten si la tarifa cobra por persona)</>
-          )}
-        </output>
-      )}
+      {
+        datos && (
+          <output aria-live="polite" className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+            Se crearían <strong>{datos.a_crear}</strong> mensualidades por{' '}
+            <strong>{formatoMonto(datos.total)}</strong>
+            {datos.ya_existentes > 0 && <> · {datos.ya_existentes} ya existen en el período</>}
+            {datos.sin_personas > 0 && (
+              <> · {datos.sin_personas} conexiones sin número de personas (solo se omiten si la tarifa cobra por persona)</>
+            )}
+          </output>
+        )
+      }
 
-      {resultado && (
-        <output
-          aria-live="polite"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
-        >
-          {resultado.creadas === 0
-            ? 'No había mensualidades nuevas que crear en este período.'
-            : `Se crearon ${resultado.creadas} mensualidades por ${formatoMonto(resultado.total)}.`}
-        </output>
-      )}
-    </form>
+      {
+        resultado && (
+          <output
+            aria-live="polite"
+            className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
+          >
+            {resultado.creadas === 0
+              ? 'No había mensualidades nuevas que crear en este período.'
+              : `Se crearon ${resultado.creadas} mensualidades por ${formatoMonto(resultado.total)}.`}
+          </output>
+        )
+      }
+    </form >
   )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -115,15 +115,16 @@ function montar({ permisos, listadoRespuesta = listado, statusListado = 200 }: O
 describe('AbonadosPage (listado del padrón)', () => {
   it('muestra la persona, su conexión y los totales', async () => {
     montar()
-    expect(await screen.findByText('María López')).toBeInTheDocument()
-    expect(screen.getByText('A-00001')).toBeInTheDocument()
-    // Aparece en la tabla y en el filtro de lugares; basta con que exista.
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText('María López')).toBeInTheDocument()
+    expect(within(tabla).getByText('A-00001')).toBeInTheDocument()
+    // Aparece en la tabla, tarjetas móviles y en el filtro de lugares; basta con que exista.
     expect(screen.getAllByText('Sector Centro').length).toBeGreaterThan(0)
     // Los totales mezclan <strong> con texto: se comparan como texto plano.
     const textos = screen.getAllByRole('listitem').map((li) => li.textContent ?? '')
     expect(textos).toContain('1 personas')
     expect(textos).toContain('1 activas')
-    expect(screen.getByRole('link', { name: 'Ver ficha' })).toHaveAttribute(
+    expect(within(tabla).getByRole('link', { name: 'Ver ficha' })).toHaveAttribute(
       'href',
       '/abonados/1',
     )
@@ -145,14 +146,15 @@ describe('AbonadosPage (listado del padrón)', () => {
 
   it('sin permiso de gestión no ofrece el alta', async () => {
     montar({ permisos: ['ver_abonados_conexiones'] })
-    expect(await screen.findByText('María López')).toBeInTheDocument()
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText('María López')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nuevo abonado' })).not.toBeInTheDocument()
   })
 
   it('abre el formulario de alta en un paso', async () => {
     const user = userEvent.setup()
     montar()
-    await screen.findByText('María López')
+    await screen.findByRole('table')
     await user.click(screen.getByRole('button', { name: 'Nuevo abonado' }))
     const dialogo = await screen.findByRole('dialog', { name: /Nuevo abonado/ })
     expect(dialogo).toBeInTheDocument()
@@ -163,7 +165,7 @@ describe('AbonadosPage (listado del padrón)', () => {
   it('la búsqueda viaja como parámetro q en la API', async () => {
     const user = userEvent.setup()
     montar()
-    await screen.findByText('María López')
+    await screen.findByRole('table')
     const buscar = vi.mocked(fetch)
     await user.type(screen.getByLabelText(/Buscar por nombre/), 'María')
     await user.click(screen.getByRole('button', { name: 'Buscar' }))

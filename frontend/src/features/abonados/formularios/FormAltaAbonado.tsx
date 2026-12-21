@@ -25,7 +25,7 @@ export function FormAltaAbonado({ onExito }: { onExito: () => void }) {
     handleSubmit,
     control,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<DatosAltaAbonado>({
     resolver: zodResolver(esquemaAltaAbonado),
     defaultValues: {
@@ -149,10 +149,10 @@ export function FormAltaAbonado({ onExito }: { onExito: () => void }) {
         <SelectorLugar
           valor={valorLugar}
           cambiar={(v) => {
-            setValue('modoLugar', v.modoLugar, { shouldValidate: true })
-            setValue('id_lugar', v.id_lugar, { shouldValidate: true })
-            setValue('ubicacion_lugar', v.ubicacion_lugar, { shouldValidate: true })
-            setValue('padre_lugar', v.padre_lugar, { shouldValidate: true })
+            setValue('modoLugar', v.modoLugar, { shouldValidate: isSubmitted })
+            setValue('id_lugar', v.id_lugar, { shouldValidate: isSubmitted })
+            setValue('ubicacion_lugar', v.ubicacion_lugar, { shouldValidate: isSubmitted })
+            setValue('padre_lugar', v.padre_lugar, { shouldValidate: isSubmitted })
           }}
           error={textoError('id_lugar') ?? textoError('ubicacion_lugar')}
           idCampo="alta-lugar"
@@ -214,8 +214,12 @@ export function FormAltaAbonado({ onExito }: { onExito: () => void }) {
         </div>
       </fieldset>
 
-      <div className="flex justify-end gap-2">
-        <button type="submit" disabled={isSubmitting || crear.isPending} className={CLASE_BOTON_PRIMARIO}>
+      <div className="flex justify-end gap-2 pt-1">
+        <button
+          type="submit"
+          disabled={isSubmitting || crear.isPending}
+          className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
+        >
           {isSubmitting || crear.isPending ? 'Guardando…' : 'Registrar abonado'}
         </button>
       </div>

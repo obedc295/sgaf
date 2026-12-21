@@ -15,10 +15,12 @@ import { MorososPage } from '../features/mora/paginas/MorososPage'
 import { EstadoCuentaPage } from '../features/mora/paginas/EstadoCuentaPage'
 import { EgresosPage } from '../features/egresos/paginas/EgresosPage'
 import { ContabilidadPage } from '../features/contabilidad/paginas/ContabilidadPage'
+import { InformesPage } from '../features/informes/paginas/InformesPage'
+import { DocumentosPage } from '../features/documentos/paginas/DocumentosPage'
 import { SECCIONES } from '../lib/permisos'
 
-// Abonados (06), cobros (07), mora (08) y egresos/contabilidad (09) tienen
-// sus propias rutas más abajo.
+// Abonados (06), cobros (07), mora (08), egresos/contabilidad (09),
+// informes (10) y documentos (11) tienen sus propias rutas más abajo.
 const seccionesPendientes = SECCIONES.filter(
   (s) =>
     s.ruta !== '/' &&
@@ -26,7 +28,9 @@ const seccionesPendientes = SECCIONES.filter(
     s.ruta !== '/cobros' &&
     s.ruta !== '/mora' &&
     s.ruta !== '/egresos' &&
-    s.ruta !== '/contabilidad',
+    s.ruta !== '/contabilidad' &&
+    s.ruta !== '/informes' &&
+    s.ruta !== '/documentos',
 )
 
 export function Router() {
@@ -107,6 +111,22 @@ export function Router() {
               element={
                 <RutaPermiso codigo="gestionar_cierres">
                   <ContabilidadPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/informes"
+              element={
+                <RutaPermiso codigo="ver_informes">
+                  <InformesPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/documentos"
+              element={
+                <RutaPermiso codigo="gestionar_documentos">
+                  <DocumentosPage />
                 </RutaPermiso>
               }
             />

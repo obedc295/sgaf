@@ -97,14 +97,14 @@ export function FormAnulacionEgreso({
         período se recalcula con él en la columna de anulados. No se puede anular en un mes cerrado.
       </p>
 
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCerrar} className={CLASE_BOTON_SECUNDARIO}>
+      <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onCerrar} className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}>
           Cancelar
         </button>
         <button
           type="submit"
           disabled={anular.isPending || isSubmitting}
-          className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+          className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-800 disabled:opacity-60 sm:w-auto"
         >
           {anular.isPending ? 'Anulando…' : 'Confirmar anulación'}
         </button>

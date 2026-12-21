@@ -1,12 +1,11 @@
 /**
  * Acceso HTTP a cobros y recibos (CU-03): una función por endpoint. Solo
  * traduce parámetros a URLs y delega en el cliente `lib/api` (token y
- * errores); la descarga del PDF usa `fetch` con la sesión porque necesita
- * la cabecera de autorización.
+ * errores); la descarga del PDF usa `lib/descargas` (blob autenticado).
  */
 
-import { api, ErrorApi } from '../../lib/api'
-import { leerSesion } from '../../lib/sesion'
+import { api } from '../../lib/api'
+import { descargarArchivo } from '../../lib/descargas'
 import type {
   AnulacionSalida,
   ArchivoRecibo,
@@ -107,39 +106,9 @@ export function reintentarArchivo(idRecibo: number): Promise<ArchivoRecibo> {
 }
 
 /**
- * Descarga el PDF del recibo: el endpoint exige autorización, así que se
- * trae el archivo como blob y se dispara la descarga en el navegador.
+ * Descarga el PDF del recibo (ver `lib/descargas`: blob con la sesión y
+ * nombre del `Content-Disposition`).
  */
-export async function descargarRecibo(idRecibo: number): Promise<void> {
-  const token = leerSesion()?.token
-  let respuesta: Response
-  try {
-    respuesta = await fetch(`/api/v1/recibos/${idRecibo}/archivo`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-  } catch {
-    throw new ErrorApi(0, 'No se pudo conectar con el servidor. Revise su conexión.')
-  }
-  if (!respuesta.ok) {
-    let detalle = `Error del servidor (${respuesta.status})`
-    try {
-      const datos = (await respuesta.json()) as { detail?: unknown }
-      if (datos?.detail) detalle = String(datos.detail)
-    } catch {
-      // sin cuerpo JSON: se conserva el mensaje genérico
-    }
-    throw new ErrorApi(respuesta.status, detalle)
-  }
-  const blob = await respuesta.blob()
-  const nombre =
-    /filename="([^"]+)"/.exec(respuesta.headers.get('content-disposition') ?? '')?.[1] ??
-    `recibo_${idRecibo}.pdf`
-  const url = URL.createObjectURL(blob)
-  const enlace = document.createElement('a')
-  enlace.href = url
-  enlace.download = nombre
-  document.body.appendChild(enlace)
-  enlace.click()
-  enlace.remove()
-  URL.revokeObjectURL(url)
+export function descargarRecibo(idRecibo: number): Promise<void> {
+  return descargarArchivo(`/api/v1/recibos/${idRecibo}/archivo`, `recibo_${idRecibo}.pdf`)
 }

@@ -37,10 +37,11 @@ test.describe('abonados y conexiones (Fase 06)', () => {
     // --- Búsqueda en el listado -----------------------------------------
     await page.getByLabel(/Buscar por nombre/).fill(nombre)
     await page.getByRole('button', { name: 'Buscar', exact: true }).click()
-    await expect(page.getByText(nombre)).toBeVisible()
+    const tabla = page.getByRole('table')
+    await expect(tabla.getByText(nombre)).toBeVisible()
 
     // --- Ficha del abonado ----------------------------------------------
-    await page.getByRole('link', { name: 'Ver ficha' }).click()
+    await tabla.getByRole('link', { name: 'Ver ficha' }).click()
     await expect(page).toHaveURL(/\/abonados\/\d+$/)
     await expect(page.getByRole('heading', { name: nombre })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Datos personales' })).toBeVisible()

@@ -20,6 +20,9 @@ from fastapi import APIRouter
 from . import auth, salud
 from .cobros import router as router_cobros
 from .contabilidad import router as router_contabilidad
+from .documentos import router as router_documentos
+from .importaciones import router as router_importaciones
+from .informes import router as router_informes
 from .mora import router as router_mora
 from .padron import router as router_padron
 
@@ -30,3 +33,6 @@ api_v1.include_router(router_padron)
 api_v1.include_router(router_cobros)
 api_v1.include_router(router_mora)
 api_v1.include_router(router_contabilidad)
+api_v1.include_router(router_informes)
+api_v1.include_router(router_documentos)
+api_v1.include_router(router_importaciones)

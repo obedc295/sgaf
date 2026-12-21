@@ -10,6 +10,7 @@ import {
   CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
   CLASE_INPUT,
+  CLASE_MONTO,
 } from '../../abonados/componentes/campos'
 
 const ANIO_ACTUAL = new Date().getFullYear()
@@ -62,28 +63,28 @@ export function EstadoCuentaPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3 sm:items-center">
           <Link
             to="/mora"
             aria-label="Volver"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             ← Volver
           </Link>
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-xs text-slate-500">
               {data.clave ?? 'Sin clave'} · conexión #{data.id_pegue}
             </p>
-            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold text-slate-900">
+            <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-slate-900 sm:text-2xl">
               {data.ubicacion ?? 'Sin lugar'}
               <EtiquetaMora estado={data.estado} />
-              <EtiquetaCorte cortada={data.cortada} />
+              {data.estado !== 'CORTADA' && <EtiquetaCorte cortada={data.cortada} />}
             </h1>
           </div>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <div>
+        <div className="flex items-end gap-2">
+          <div className="flex-1 sm:flex-none">
             <label htmlFor="estado-cuenta-anio" className="mb-1 block text-sm font-medium text-slate-700">
               Año
             </label>
@@ -91,7 +92,7 @@ export function EstadoCuentaPage() {
               id="estado-cuenta-anio"
               value={anio}
               onChange={(e) => setAnio(Number(e.target.value))}
-              className={`${CLASE_INPUT} w-32`}
+              className={`${CLASE_INPUT} sm:w-32`}
             >
               {ANIOS.map((a) => (
                 <option key={a} value={a}>
@@ -110,8 +111,8 @@ export function EstadoCuentaPage() {
         <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">
           Buscar otra conexión
         </h2>
-        <form onSubmit={alBuscar} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-56 flex-1">
+        <form onSubmit={alBuscar} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="min-w-0 flex-1 sm:min-w-56">
             <label htmlFor="buscar-estado-cuenta" className="mb-1 block text-sm font-medium text-slate-700">
               Abonado, clave o identidad
             </label>
@@ -124,7 +125,7 @@ export function EstadoCuentaPage() {
               className={CLASE_INPUT}
             />
           </div>
-          <button type="submit" className={CLASE_BOTON_PRIMARIO}>
+          <button type="submit" className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}>
             Buscar
           </button>
         </form>
@@ -166,28 +167,28 @@ export function EstadoCuentaPage() {
         )}
       </section>
 
-      <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Pagado en {data.anio}</dt>
-          <dd className="mt-1 text-lg font-semibold text-slate-900">
+          <dd className={`mt-1 text-lg font-semibold text-slate-900 ${CLASE_MONTO}`}>
             {formatoMonto(resumen.pagado_en_anio)}
           </dd>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Pendiente en {data.anio}</dt>
-          <dd className="mt-1 text-lg font-semibold text-slate-900">
+          <dd className={`mt-1 text-lg font-semibold text-slate-900 ${CLASE_MONTO}`}>
             {formatoMonto(resumen.pendiente_en_anio)}
           </dd>
         </div>
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
           <dt className="text-amber-800">Deuda total (todos los años)</dt>
-          <dd className="mt-1 text-lg font-semibold text-amber-900">
+          <dd className={`mt-1 text-lg font-semibold text-amber-900 ${CLASE_MONTO}`}>
             {formatoMonto(resumen.adeudado_total)}
           </dd>
         </div>
         <div className="rounded-xl border border-teal-200 bg-teal-50 p-4">
           <dt className="text-teal-700">Saldo de conexión</dt>
-          <dd className="mt-1 text-lg font-semibold text-teal-900">
+          <dd className={`mt-1 text-lg font-semibold text-teal-900 ${CLASE_MONTO}`}>
             {formatoMonto(data.saldo_conexion)}
           </dd>
         </div>
@@ -195,7 +196,8 @@ export function EstadoCuentaPage() {
 
       <p className="text-sm text-slate-600">
         Meses vencidos: <strong>{resumen.meses_vencidos}</strong> (moroso desde{' '}
-        {data.umbral_meses}) · costo de conexión {formatoMonto(data.costo_conexion)} ·{' '}
+        {data.umbral_meses}) · costo de conexión{' '}
+        <span className={CLASE_MONTO}>{formatoMonto(data.costo_conexion)}</span> ·{' '}
         {resumen.generado_hasta
           ? `mensualidades generadas hasta ${resumen.generado_hasta}`
           : 'aún no se han generado mensualidades'}
@@ -289,7 +291,9 @@ export function EstadoCuentaPage() {
                       {t.descripcion}
                       <span className="block text-xs text-slate-500">{t.fecha}</span>
                     </span>
-                    <span className="font-semibold">{formatoMonto(t.valor_equivalente)}</span>
+                    <span className={`font-semibold ${CLASE_MONTO}`}>
+                      {formatoMonto(t.valor_equivalente)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -319,12 +323,14 @@ function CuadriculaMes({ mes }: { mes: MesEstadoCuenta }) {
       {mes.estado === 'PENDIENTE' && (
         <>
           <p className="text-sm font-medium text-amber-900">Pendiente</p>
-          <p className="text-sm font-semibold text-amber-900">{formatoMonto(mes.monto ?? '0')}</p>
+          <p className={`text-sm font-semibold text-amber-900 ${CLASE_MONTO}`}>
+            {formatoMonto(mes.monto ?? '0')}
+          </p>
         </>
       )}
       {mes.estado === 'PAGADA' && (
         <>
-          <p className="text-sm font-semibold text-teal-900">
+          <p className={`text-sm font-semibold text-teal-900 ${CLASE_MONTO}`}>
             {formatoMonto(mes.monto ?? '0')}
           </p>
           <p className="text-xs text-teal-800">{mes.fecha_pago}</p>

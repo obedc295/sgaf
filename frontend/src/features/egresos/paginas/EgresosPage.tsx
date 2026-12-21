@@ -12,9 +12,12 @@ import { FormEgreso } from '../formularios/FormEgreso'
 import { FormAnulacionEgreso } from '../formularios/FormAnulacionEgreso'
 import type { Egreso, FiltrosEgresos } from '../tipos'
 import {
+  CLASE_BOTON_ACCION_TARJETA,
+  CLASE_BOTON_PELIGRO_TARJETA,
   CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
   CLASE_INPUT,
+  CLASE_MONTO,
 } from '../../abonados/componentes/campos'
 
 const POR_PAGINA = 20
@@ -73,7 +76,7 @@ export function EgresosPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold text-slate-900">Egresos</h1>
         {puedeEscribir && (
           <button
@@ -82,7 +85,7 @@ export function EgresosPage() {
               setAviso(null)
               setRegistrando(true)
             }}
-            className={CLASE_BOTON_PRIMARIO}
+            className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
           >
             Nuevo egreso
           </button>
@@ -91,64 +94,66 @@ export function EgresosPage() {
 
       <form
         onSubmit={alBuscar}
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"
+        className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4"
       >
-        <div className="min-w-40">
-          <label htmlFor="filtro-desde" className="mb-1 block text-sm font-medium text-slate-700">
-            Desde
-          </label>
-          <input
-            id="filtro-desde"
-            type="date"
-            value={campos.fecha_desde}
-            onChange={(e) => setCampos((c) => ({ ...c, fecha_desde: e.target.value }))}
-            className={CLASE_INPUT}
-          />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+          <div>
+            <label htmlFor="filtro-desde" className="mb-1 block text-sm font-medium text-slate-700">
+              Desde
+            </label>
+            <input
+              id="filtro-desde"
+              type="date"
+              value={campos.fecha_desde}
+              onChange={(e) => setCampos((c) => ({ ...c, fecha_desde: e.target.value }))}
+              className={CLASE_INPUT}
+            />
+          </div>
+          <div>
+            <label htmlFor="filtro-hasta" className="mb-1 block text-sm font-medium text-slate-700">
+              Hasta
+            </label>
+            <input
+              id="filtro-hasta"
+              type="date"
+              value={campos.fecha_hasta}
+              onChange={(e) => setCampos((c) => ({ ...c, fecha_hasta: e.target.value }))}
+              className={CLASE_INPUT}
+            />
+          </div>
+          <div>
+            <label htmlFor="filtro-proveedor" className="mb-1 block text-sm font-medium text-slate-700">
+              Proveedor
+            </label>
+            <input
+              id="filtro-proveedor"
+              type="search"
+              value={campos.proveedor}
+              onChange={(e) => setCampos((c) => ({ ...c, proveedor: e.target.value }))}
+              placeholder="Ej. Ferretería El Progreso"
+              className={CLASE_INPUT}
+            />
+          </div>
+          <div>
+            <label htmlFor="filtro-concepto" className="mb-1 block text-sm font-medium text-slate-700">
+              Tipo de gasto
+            </label>
+            <select
+              id="filtro-concepto"
+              value={campos.id_concepto}
+              onChange={(e) => setCampos((c) => ({ ...c, id_concepto: e.target.value }))}
+              className={CLASE_INPUT}
+            >
+              <option value="">Todos</option>
+              {(conceptos ?? []).map((c) => (
+                <option key={c.id_concepto} value={c.id_concepto}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-        <div className="min-w-40">
-          <label htmlFor="filtro-hasta" className="mb-1 block text-sm font-medium text-slate-700">
-            Hasta
-          </label>
-          <input
-            id="filtro-hasta"
-            type="date"
-            value={campos.fecha_hasta}
-            onChange={(e) => setCampos((c) => ({ ...c, fecha_hasta: e.target.value }))}
-            className={CLASE_INPUT}
-          />
-        </div>
-        <div className="min-w-44 flex-1">
-          <label htmlFor="filtro-proveedor" className="mb-1 block text-sm font-medium text-slate-700">
-            Proveedor
-          </label>
-          <input
-            id="filtro-proveedor"
-            type="search"
-            value={campos.proveedor}
-            onChange={(e) => setCampos((c) => ({ ...c, proveedor: e.target.value }))}
-            placeholder="Ej. Ferretería El Progreso"
-            className={CLASE_INPUT}
-          />
-        </div>
-        <div className="min-w-44">
-          <label htmlFor="filtro-concepto" className="mb-1 block text-sm font-medium text-slate-700">
-            Tipo de gasto
-          </label>
-          <select
-            id="filtro-concepto"
-            value={campos.id_concepto}
-            onChange={(e) => setCampos((c) => ({ ...c, id_concepto: e.target.value }))}
-            className={CLASE_INPUT}
-          >
-            <option value="">Todos</option>
-            {(conceptos ?? []).map((c) => (
-              <option key={c.id_concepto} value={c.id_concepto}>
-                {c.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex gap-2 pb-1">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <button type="submit" className={CLASE_BOTON_PRIMARIO}>
             Filtrar
           </button>
@@ -177,20 +182,20 @@ export function EgresosPage() {
       )}
 
       {data && (
-        <div className="flex flex-wrap gap-3">
-          <div className="min-w-44 flex-1 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-xs font-semibold uppercase text-slate-500">Total vigente</p>
-            <p className="mt-1 text-xl font-semibold text-slate-900">
+            <p className={`mt-1 text-xl font-semibold text-slate-900 ${CLASE_MONTO}`}>
               {formatoMonto(data.total_vigentes)}
             </p>
           </div>
-          <div className="min-w-44 flex-1 rounded-xl border border-slate-200 bg-white p-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-xs font-semibold uppercase text-slate-500">Total anulado</p>
-            <p className="mt-1 text-xl font-semibold text-slate-500">
+            <p className={`mt-1 text-xl font-semibold text-slate-500 ${CLASE_MONTO}`}>
               {formatoMonto(data.total_anulados)}
             </p>
           </div>
-          <div className="min-w-56 flex-1 rounded-xl border border-slate-200 bg-white p-4">
+          <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-1">
             <p className="text-xs font-semibold uppercase text-slate-500">
               Por tipo de gasto (vigentes)
             </p>
@@ -203,7 +208,7 @@ export function EgresosPage() {
                   <span>
                     {t.concepto} ({t.cantidad})
                   </span>
-                  <span className="font-medium">{formatoMonto(t.monto)}</span>
+                  <span className={`font-medium ${CLASE_MONTO}`}>{formatoMonto(t.monto)}</span>
                 </li>
               ))}
             </ul>
@@ -222,102 +227,184 @@ export function EgresosPage() {
         />
       )}
       {data && data.items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Fecha</th>
-                <th className="px-4 py-3">Tipo de gasto</th>
-                <th className="px-4 py-3">Comprobante</th>
-                <th className="px-4 py-3">Descripción</th>
-                <th className="px-4 py-3 text-right">Monto</th>
-                <th className="px-4 py-3">Estado</th>
-                <th className="px-4 py-3">Autorizante</th>
-                <th className="px-4 py-3 text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.items.map((e) => (
-                <tr key={e.id_egreso} className="align-top hover:bg-slate-50/70">
-                  <td className="px-4 py-3 text-slate-600">{e.fecha}</td>
-                  <td className="px-4 py-3 font-medium text-slate-900">{e.concepto}</td>
-                  <td className="px-4 py-3 text-slate-600">
-                    <span className="block font-medium text-slate-800">
-                      {e.comprobante.tipo}
-                      {e.comprobante.numero_documento
-                        ? ` No. ${e.comprobante.numero_documento}`
-                        : ''}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      {e.comprobante.proveedor ?? 'Sin proveedor'} · {e.comprobante.fecha}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {e.descripcion}
-                    {e.beneficiario && (
-                      <span className="block text-xs text-slate-500">Para {e.beneficiario}</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right font-semibold text-slate-900">
+        <>
+          <ul className="flex flex-col gap-3 md:hidden">
+            {data.items.map((e) => (
+              <li
+                key={e.id_egreso}
+                className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900">{e.concepto}</p>
+                    <p className="mt-0.5 text-sm text-slate-600">{e.descripcion}</p>
+                  </div>
+                  <p className={`text-base font-semibold text-slate-900 ${CLASE_MONTO}`}>
                     {formatoMonto(e.monto)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {e.vigente ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800">
-                        <span aria-hidden="true" className="size-1.5 rounded-full bg-teal-600" />
-                        Vigente
-                      </span>
-                    ) : (
-                      <span className="inline-flex flex-col gap-1">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
-                          <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
-                          Anulado
-                        </span>
-                        {e.motivo_anulacion && (
-                          <span className="max-w-40 text-xs text-slate-500">
-                            {e.motivo_anulacion}
-                          </span>
-                        )}
-                      </span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span className="whitespace-nowrap">{e.fecha}</span>
+                  {e.vigente ? (
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-800">
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-teal-600" />
+                      Vigente
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
+                      Anulado
+                    </span>
+                  )}
+                </div>
+
+                <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  <p className="font-medium text-slate-800">
+                    {e.comprobante.tipo}
+                    {e.comprobante.numero_documento ? ` No. ${e.comprobante.numero_documento}` : ''}
+                  </p>
+                  <p className="mt-0.5">
+                    {e.comprobante.proveedor ?? 'Sin proveedor'} · {e.comprobante.fecha}
+                  </p>
+                  {e.beneficiario && <p className="mt-0.5">Para {e.beneficiario}</p>}
+                  <p className="mt-0.5 text-slate-500">
+                    Autorizó: {e.autorizado_por_nombre ?? `#${e.autorizado_por}`}
+                  </p>
+                </div>
+
+                {!e.vigente && e.motivo_anulacion && (
+                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
+                    Motivo: {e.motivo_anulacion}
+                  </p>
+                )}
+
+                {(e.comprobante.archivo || (puedeEscribir && e.vigente)) && (
+                  <div className="flex flex-col gap-2">
+                    {e.comprobante.archivo && (
+                      <button
+                        type="button"
+                        onClick={() => void alDescargar(e.id_comprobante)}
+                        className={CLASE_BOTON_ACCION_TARJETA}
+                      >
+                        Ver comprobante
+                      </button>
                     )}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {e.autorizado_por_nombre ?? `#${e.autorizado_por}`}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex flex-col items-end gap-1">
-                      {e.comprobante.archivo && (
-                        <button
-                          type="button"
-                          onClick={() => void alDescargar(e.id_comprobante)}
-                          className="font-medium text-teal-700 hover:underline"
-                        >
-                          Ver comprobante
-                        </button>
-                      )}
-                      {puedeEscribir && e.vigente && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAviso(null)
-                            setAnulando(e)
-                          }}
-                          className="font-medium text-red-700 hover:underline"
-                        >
-                          Anular
-                        </button>
-                      )}
-                    </div>
-                  </td>
+                    {puedeEscribir && e.vigente && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAviso(null)
+                          setAnulando(e)
+                        }}
+                        className={CLASE_BOTON_PELIGRO_TARJETA}
+                      >
+                        Anular
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Fecha</th>
+                  <th className="px-4 py-3">Tipo de gasto</th>
+                  <th className="px-4 py-3">Comprobante</th>
+                  <th className="px-4 py-3">Descripción</th>
+                  <th className="px-4 py-3 text-right">Monto</th>
+                  <th className="px-4 py-3">Estado</th>
+                  <th className="px-4 py-3">Autorizante</th>
+                  <th className="px-4 py-3 text-right">Acciones</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.items.map((e) => (
+                  <tr key={e.id_egreso} className="align-top hover:bg-slate-50/70">
+                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">{e.fecha}</td>
+                    <td className="px-4 py-3 font-medium text-slate-900">{e.concepto}</td>
+                    <td className="px-4 py-3 text-slate-600">
+                      <span className="block font-medium text-slate-800">
+                        {e.comprobante.tipo}
+                        {e.comprobante.numero_documento
+                          ? ` No. ${e.comprobante.numero_documento}`
+                          : ''}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        {e.comprobante.proveedor ?? 'Sin proveedor'} · {e.comprobante.fecha}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {e.descripcion}
+                      {e.beneficiario && (
+                        <span className="block text-xs text-slate-500">Para {e.beneficiario}</span>
+                      )}
+                    </td>
+                    <td className={`px-4 py-3 text-right font-semibold text-slate-900 ${CLASE_MONTO}`}>
+                      {formatoMonto(e.monto)}
+                    </td>
+                    <td className="px-4 py-3">
+                      {e.vigente ? (
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-800">
+                          <span aria-hidden="true" className="size-1.5 rounded-full bg-teal-600" />
+                          Vigente
+                        </span>
+                      ) : (
+                        <span className="inline-flex flex-col gap-1">
+                          <span className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                            <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
+                            Anulado
+                          </span>
+                          {e.motivo_anulacion && (
+                            <span className="max-w-40 text-xs text-slate-500">
+                              {e.motivo_anulacion}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {e.autorizado_por_nombre ?? `#${e.autorizado_por}`}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex flex-col items-end gap-1">
+                        {e.comprobante.archivo && (
+                          <button
+                            type="button"
+                            onClick={() => void alDescargar(e.id_comprobante)}
+                            className="whitespace-nowrap font-medium text-teal-700 hover:underline"
+                          >
+                            Ver comprobante
+                          </button>
+                        )}
+                        {puedeEscribir && e.vigente && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAviso(null)
+                              setAnulando(e)
+                            }}
+                            className="whitespace-nowrap font-medium text-red-700 hover:underline"
+                          >
+                            Anular
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {data && data.total > POR_PAGINA && (
-        <nav aria-label="Paginación" className="flex items-center justify-between gap-3 text-sm text-slate-600">
+        <nav aria-label="Paginación" className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
           <button
             type="button"
             className={CLASE_BOTON_SECUNDARIO}
@@ -326,7 +413,7 @@ export function EgresosPage() {
           >
             Anterior
           </button>
-          <span>
+          <span className="text-center text-xs sm:text-sm">
             Página {pagina} de {totalPaginas} ({data.total} resultados)
           </span>
           <button
@@ -363,7 +450,7 @@ export function EgresosPage() {
             onExito={(resultado) => {
               setAnulando(null)
               setAviso(
-                `Egreso anulado (L ${Number(resultado.monto).toLocaleString('es-HN', { minimumFractionDigits: 2 })}). Se conserva el registro con su motivo.`,
+                `Egreso anulado (${formatoMonto(resultado.monto)}). Se conserva el registro con su motivo.`,
               )
             }}
           />

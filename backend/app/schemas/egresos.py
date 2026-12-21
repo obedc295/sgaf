@@ -157,6 +157,18 @@ class MovimientosPeriodo(BaseModel):
     anulados_monto: Decimal
 
 
+class MovimientoControl(BaseModel):
+    """Fila del Control de Ingresos y Egresos: número, descripción y monto (RF-11)."""
+
+    numero: int
+    fecha: date
+    tipo: str  # INGRESO | EGRESO
+    descripcion: str
+    monto: Decimal
+    anulado: bool
+    referencia: str | None  # Recibo No. … / Comprobante …
+
+
 class ControlMensualSalida(BaseModel):
     """Control de ingresos y egresos del período (RF-11, RNF-07)."""
 
@@ -171,6 +183,7 @@ class ControlMensualSalida(BaseModel):
     cerrado_en: datetime | None
     notas_aclaratorias: str | None
     abonados: ResumenAbonados
+    movimientos: list[MovimientoControl] = Field(default_factory=list)
 
 
 class EstadoMes(BaseModel):

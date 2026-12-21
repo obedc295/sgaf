@@ -17,7 +17,7 @@ from app.services.cobros.comunes import nombre_mes
 from app.services.cobros.letras import cantidad_a_letras
 
 
-def _formato_monto(monto: Decimal) -> str:
+def formato_monto(monto: Decimal) -> str:
     return f"L {monto:,.2f}"
 
 
@@ -33,7 +33,7 @@ _REEMPLAZOS = {
 }
 
 
-def _texto(valor: str) -> str:
+def texto_pdf(valor: str) -> str:
     """Ajusta el texto a la codificación de las fuentes core (latin-1)."""
     for origen, destino in _REEMPLAZOS.items():
         valor = valor.replace(origen, destino)
@@ -78,10 +78,10 @@ def construir_recibo(
 
     # --- Encabezado -------------------------------------------------------
     pdf.set_font("helvetica", "B", 13)
-    pdf.multi_cell(0, 6, _texto(nombre_junta.upper()), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, 6, texto_pdf(nombre_junta.upper()), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("helvetica", "", 9)
     pdf.set_text_color(70, 70, 70)
-    pdf.multi_cell(0, 5, _texto(codigo_junta), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, 5, texto_pdf(codigo_junta), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
 
     pdf.set_draw_color(40, 40, 40)
@@ -98,12 +98,12 @@ def construir_recibo(
 
     # --- Datos generales --------------------------------------------------
     pdf.set_font("helvetica", "", 10)
-    pdf.cell(95, 6, _texto(f"Fecha: {_fecha_larga(fecha)}"), new_x="END", new_y="LAST")
-    pdf.cell(84, 6, _texto(f"Lugar: {lugar or '—'}"), new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(95, 6, _texto(f"Pagador: {nombre_pagador}"), new_x="END", new_y="LAST")
-    pdf.cell(84, 6, _texto(f"Concepto: {concepto}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(95, 6, texto_pdf(f"Fecha: {_fecha_larga(fecha)}"), new_x="END", new_y="LAST")
+    pdf.cell(84, 6, texto_pdf(f"Lugar: {lugar or '—'}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(95, 6, texto_pdf(f"Pagador: {nombre_pagador}"), new_x="END", new_y="LAST")
+    pdf.cell(84, 6, texto_pdf(f"Concepto: {concepto}"), new_x="LMARGIN", new_y="NEXT")
     if conexion:
-        pdf.cell(0, 6, _texto(f"Conexión: {conexion}"), new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 6, texto_pdf(f"Conexión: {conexion}"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
 
     # --- Detalle ----------------------------------------------------------
@@ -113,13 +113,13 @@ def construir_recibo(
     pdf.cell(49, 7, "Monto", border=1, fill=True, align="R", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("helvetica", "", 10)
     for etiqueta, monto in detalle:
-        pdf.cell(130, 7, _texto(etiqueta), border=1)
-        pdf.cell(49, 7, _formato_monto(monto), border=1, align="R", new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(130, 7, texto_pdf(etiqueta), border=1)
+        pdf.cell(49, 7, formato_monto(monto), border=1, align="R", new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_font("helvetica", "B", 11)
     pdf.cell(130, 8, "TOTAL PAGADO", border=1, fill=True)
     pdf.cell(
-        49, 8, _formato_monto(total), border=1, fill=True, align="R", new_x="LMARGIN", new_y="NEXT"
+        49, 8, formato_monto(total), border=1, fill=True, align="R", new_x="LMARGIN", new_y="NEXT"
     )
     pdf.ln(4)
 
@@ -127,7 +127,7 @@ def construir_recibo(
     pdf.set_font("helvetica", "B", 9)
     pdf.cell(0, 6, "CANTIDAD EN LETRAS", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("helvetica", "", 10)
-    pdf.multi_cell(0, 6, _texto(cantidad_a_letras(total).upper()), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, 6, texto_pdf(cantidad_a_letras(total).upper()), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(6)
 
     # --- Firmas -----------------------------------------------------------

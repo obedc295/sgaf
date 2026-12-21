@@ -43,9 +43,12 @@ def control_mensual(
     sesion: SesionActual = Depends(LECTURA),
     db: Session = Depends(get_db),
 ) -> ControlMensualSalida:
-    """CU-05 2d: saldo inicial, ingresos/egresos y saldo final del período."""
+    """CU-05 2d: saldo inicial, ingresos/egresos y saldo final del período.
+
+    RF-11: incluye el detalle numerado de movimientos del Control.
+    """
     assert sesion.junta_id is not None
-    return servicio.control_mensual(db, sesion.junta_id, anio, mes)
+    return servicio.control_mensual(db, sesion.junta_id, anio, mes, con_movimientos=True)
 
 
 @router.post("/contabilidad/saldo-inicial", response_model=ControlMensualSalida)

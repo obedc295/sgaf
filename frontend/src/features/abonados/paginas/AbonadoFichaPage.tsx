@@ -3,12 +3,17 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAbonado } from '../hooks'
 import { EstadoCarga, EstadoError, EstadoVacio } from '../../comun/estados'
 import { Modal } from '../componentes/Modal'
-import { EtiquetaCorte, EtiquetaEstado, Etiqueta } from '../componentes/Etiquetas'
+import { Etiqueta, EtiquetaEstadoConexion } from '../componentes/Etiquetas'
+import { formatoMonto } from '../../cobros/utilidades'
 import { FormPersona } from '../formularios/FormPersona'
 import { FormConexionNueva } from '../formularios/FormConexion'
 import { useAuth } from '../../auth/AuthContext'
 import { puede } from '../../../lib/permisos'
-import { CLASE_BOTON_PRIMARIO, CLASE_BOTON_SECUNDARIO } from '../componentes/campos'
+import {
+  CLASE_BOTON_ACCION_TARJETA,
+  CLASE_BOTON_PRIMARIO,
+  CLASE_BOTON_SECUNDARIO,
+} from '../componentes/campos'
 
 /**
  * Ficha del abonado (CU-02): datos personales editables y sus conexiones
@@ -47,26 +52,28 @@ export function AbonadoFichaPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3 sm:items-center">
           <button
             type="button"
             onClick={() => navigate('/abonados')}
             aria-label="Volver al listado"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             ← Volver
           </button>
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-xs text-slate-500">{persona.clave}</p>
-            <h1 className="text-2xl font-semibold text-slate-900">{persona.nombre_completo}</h1>
+            <h1 className="text-xl font-semibold text-slate-900 sm:text-2xl">
+              {persona.nombre_completo}
+            </h1>
           </div>
         </div>
         {puedeGestionar && (
           <button
             type="button"
             onClick={() => setEditarPersona(true)}
-            className={CLASE_BOTON_SECUNDARIO}
+            className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}
           >
             Editar datos personales
           </button>
@@ -125,22 +132,21 @@ export function AbonadoFichaPage() {
             {conexiones.map((c) => (
               <li
                 key={c.id_pegue}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"
+                className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
               >
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <EtiquetaEstado estado={c.estado} />
-                  <EtiquetaCorte cortada={c.cortada} />
+                <div className="flex flex-wrap items-center gap-2.5 text-sm">
+                  <EtiquetaEstadoConexion estado={c.estado} cortada={c.cortada} />
                   <span className="font-medium text-slate-800">{c.ubicacion ?? 'Sin lugar'}</span>
                   <span className="text-slate-500">
                     {c.num_personas === null
                       ? 'Personas sin registrar'
                       : `${c.num_personas} persona(s)`}
                   </span>
-                  <Etiqueta texto={`L ${c.costo_conexion}`} tono="teal" />
+                  <Etiqueta texto={formatoMonto(c.costo_conexion)} tono="teal" />
                 </div>
                 <Link
                   to={`/conexiones/${c.id_pegue}`}
-                  className="font-medium text-teal-700 hover:underline"
+                  className={`${CLASE_BOTON_ACCION_TARJETA} sm:w-auto sm:border-transparent sm:bg-transparent sm:px-2 sm:py-1 sm:hover:bg-transparent sm:hover:underline`}
                 >
                   Ver conexión →
                 </Link>

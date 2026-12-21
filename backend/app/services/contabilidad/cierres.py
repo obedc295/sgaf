@@ -19,17 +19,25 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import registrar_auditoria
-from app.models import CierreMensual, Egreso, Ingreso
+from app.models import (
+    CierreMensual,
+    ComprobanteEgreso,
+    Concepto,
+    Egreso,
+    Ingreso,
+    Recibo,
+)
 from app.schemas.egresos import (
     CierreEntrada,
     CierreSalida,
     ControlMensualSalida,
     EstadoMes,
     EstadosMesesSalida,
+    MovimientoControl,
     MovimientosPeriodo,
     SaldoInicialEntrada,
 )
@@ -91,8 +99,92 @@ def _totales_periodo(
     )
 
 
-def control_mensual(db: Session, junta_id: int, anio: int, mes: int) -> ControlMensualSalida:
-    """CU-05 2d: saldo inicial, movimientos y saldo final del período."""
+def movimientos_periodo(
+    db: Session, junta_id: int, inicio: date, fin: date
+) -> list[MovimientoControl]:
+    """Filas del Control de Ingresos y Egresos: número, descripción y monto (RF-11).
+
+    Ingresos y egresos del período ordenados por fecha; `numero` es la
+    posición dentro del período (el formato que usa la junta en su libro).
+    """
+    ingresos = db.execute(
+        select(Ingreso, Concepto.nombre, Recibo.numero)
+        .join(Concepto, Concepto.id_concepto == Ingreso.id_concepto)
+        .outerjoin(
+            Recibo,
+            and_(Recibo.id_ingreso == Ingreso.id_ingreso, Recibo.junta_id == junta_id),
+        )
+        .where(
+            Ingreso.junta_id == junta_id,
+            Ingreso.fecha >= inicio,
+            Ingreso.fecha <= fin,
+        )
+        .order_by(Ingreso.fecha, Ingreso.id_ingreso)
+    ).all()
+    egresos = db.execute(
+        select(Egreso, ComprobanteEgreso.numero_documento, ComprobanteEgreso.proveedor)
+        .join(
+            ComprobanteEgreso,
+            (ComprobanteEgreso.id_comprobante == Egreso.id_comprobante)
+            & (ComprobanteEgreso.junta_id == Egreso.junta_id),
+        )
+        .where(
+            Egreso.junta_id == junta_id,
+            Egreso.fecha >= inicio,
+            Egreso.fecha <= fin,
+        )
+        .order_by(Egreso.fecha, Egreso.id_egreso)
+    ).all()
+
+    filas: list[MovimientoControl] = []
+    for ingreso, concepto, recibo_numero in ingresos:
+        referencia = f"Recibo No. {recibo_numero:06d}" if recibo_numero is not None else None
+        filas.append(
+            MovimientoControl(
+                numero=0,
+                fecha=ingreso.fecha,
+                tipo="INGRESO",
+                descripcion=concepto,
+                monto=Decimal(ingreso.monto),
+                anulado=ingreso.anulado_en is not None,
+                referencia=referencia,
+            )
+        )
+    for egreso, numero_documento, proveedor in egresos:
+        if numero_documento:
+            referencia = f"Comprobante {numero_documento}"
+        elif proveedor:
+            referencia = f"Comprobante {proveedor}"
+        else:
+            referencia = f"Comprobante #{egreso.id_comprobante}"
+        filas.append(
+            MovimientoControl(
+                numero=0,
+                fecha=egreso.fecha,
+                tipo="EGRESO",
+                descripcion=egreso.descripcion,
+                monto=Decimal(egreso.monto),
+                anulado=egreso.anulado_en is not None,
+                referencia=referencia,
+            )
+        )
+
+    # Orden estable por fecha: a igual fecha van primero los ingresos y,
+    # dentro de cada tipo, en el orden en que se registraron.
+    filas.sort(key=lambda m: m.fecha)
+    for indice, movimiento in enumerate(filas, start=1):
+        movimiento.numero = indice
+    return filas
+
+
+def control_mensual(
+    db: Session, junta_id: int, anio: int, mes: int, *, con_movimientos: bool = False
+) -> ControlMensualSalida:
+    """CU-05 2d: saldo inicial, movimientos y saldo final del período.
+
+    `con_movimientos=True` agrega las filas del Control (RF-11); el tablero
+    y el Informe Financiero solo necesitan los totales, así que lo omiten.
+    """
     _rango(anio, mes)
     inicio = date(anio, mes, 1)
     fin = date(anio, mes, calendar.monthrange(anio, mes)[1])
@@ -110,6 +202,8 @@ def control_mensual(db: Session, junta_id: int, anio: int, mes: int) -> ControlM
     else:
         saldo_final = None
 
+    movimientos = movimientos_periodo(db, junta_id, inicio, fin) if con_movimientos else []
+
     return ControlMensualSalida(
         anio=anio,
         mes=mes,
@@ -122,6 +216,7 @@ def control_mensual(db: Session, junta_id: int, anio: int, mes: int) -> ControlM
         cerrado_en=cierre.cerrado_en if cierre is not None else None,
         notas_aclaratorias=cierre.notas_aclaratorias if cierre is not None else None,
         abonados=mora.resumen_abonados(db, junta_id),
+        movimientos=movimientos,
     )
 
 

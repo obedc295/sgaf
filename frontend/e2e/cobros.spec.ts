@@ -51,7 +51,7 @@ test.describe('cobros y recibos (Fase 07)', () => {
     await page.getByRole('button', { name: 'Cobrar', exact: true }).click()
     await page.getByLabel(/Buscar conexión por nombre/).fill(nombre)
     await page.getByRole('button', { name: 'Buscar', exact: true }).click()
-    await page.getByRole('link', { name: 'Cobrar' }).click()
+    await page.getByRole('table').getByRole('link', { name: 'Cobrar' }).click()
     await expect(page).toHaveURL(/\/cobros\/\d+$/)
     await expect(page.getByText('Total pendiente')).toBeVisible()
 

@@ -61,13 +61,14 @@ test.describe('egresos y comprobantes (Fase 09)', () => {
     // --- El listado lo muestra con sus totales ---------------------------
     await page.getByLabel('Proveedor').fill(proveedor)
     await page.getByRole('button', { name: 'Filtrar' }).click()
-    await expect(page.getByText(proveedor)).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'Materiales', exact: true })).toBeVisible()
-    await expect(page.getByText('Vigente', { exact: true })).toBeVisible()
+    const tabla = page.getByRole('table')
+    await expect(tabla.getByText(proveedor)).toBeVisible()
+    await expect(tabla.getByRole('cell', { name: 'Materiales', exact: true })).toBeVisible()
+    await expect(tabla.getByText('Vigente', { exact: true })).toBeVisible()
     await expect(page.getByText('L 1,500.25').first()).toBeVisible()
 
     // --- Anulación con motivo (no borra el movimiento) -------------------
-    await page.getByRole('button', { name: 'Anular' }).click()
+    await tabla.getByRole('button', { name: 'Anular' }).click()
     const anulacion = page.getByRole('dialog', { name: 'Anular egreso' })
     await anulacion.getByRole('button', { name: 'Confirmar anulación' }).click()
     await expect(anulacion.getByText(/al menos 3 caracteres/)).toBeVisible()
@@ -79,8 +80,8 @@ test.describe('egresos y comprobantes (Fase 09)', () => {
 
     await expect(anulacion).toHaveCount(0)
     await expect(page.getByText(/Egreso anulado \(L 1,500\.25\)/)).toBeVisible()
-    await expect(page.getByText('Anulado', { exact: true })).toBeVisible()
-    await expect(page.getByText('Registro equivocado: el gasto se pagó en otro período')).toBeVisible()
+    await expect(tabla.getByText('Anulado', { exact: true })).toBeVisible()
+    await expect(tabla.getByText('Registro equivocado: el gasto se pagó en otro período')).toBeVisible()
   })
 })
 

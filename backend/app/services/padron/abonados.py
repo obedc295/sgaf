@@ -181,6 +181,19 @@ def crear_abonado(
     db: Session, junta_id: int, id_usuario: int, datos: AbonadoNuevoEntrada
 ) -> AbonadoDetalleSalida:
     """CU-02 flujo básico 3–8: persona + conexión + titular vigente."""
+    salida = insertar_abonado(db, junta_id, id_usuario, datos)
+    db.commit()
+    return salida
+
+
+def insertar_abonado(
+    db: Session, junta_id: int, id_usuario: int, datos: AbonadoNuevoEntrada
+) -> AbonadoDetalleSalida:
+    """Alta sin COMMIT (Fase 11): la usa la importación fila por fila.
+
+    La transacción la confirma el llamador (el endpoint o la importación),
+    que es quien decide el alcance atómico de la operación.
+    """
     if datos.identidad:
         existente = db.scalar(
             select(Persona).where(
@@ -263,7 +276,6 @@ def crear_abonado(
         id_usuario=id_usuario,
         datos={"id_pegue": pegue.id_pegue},
     )
-    db.commit()
 
     return AbonadoDetalleSalida(
         persona=comunes.persona_salida(persona),

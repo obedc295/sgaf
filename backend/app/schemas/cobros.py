@@ -39,6 +39,7 @@ class TarifaSalida(BaseModel):
 class PeriodoEntrada(BaseModel):
     anio: int = Field(ge=1900, le=2200)
     mes: int = Field(ge=1, le=12)
+    dia: int = Field(default=1, ge=1, le=31)
 
 
 class PeriodoMonto(BaseModel):

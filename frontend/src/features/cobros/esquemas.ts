@@ -30,15 +30,30 @@ export const esquemaGeneracion = z
     mes: z
       .string()
       .refine((v) => /^\d{1,2}$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 12, 'Mes entre 1 y 12'),
+    dia: z.string().refine((v: string): boolean => /^\d{1,2}$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 31, 'Día entre 1 y 31'),
   })
   .superRefine((datos, contexto) => {
     const anio = Number(datos.anio.trim())
     const mes = Number(datos.mes.trim())
+    const dia = Number(datos.dia.trim())
     const valido =
-      /^\d{4}$/.test(datos.anio.trim()) && /^\d{1,2}$/.test(datos.mes.trim())
+      /^\d{4}$/.test(datos.anio.trim()) && /^\d{1,2}$/.test(datos.mes.trim()) && /^\d{1,2}$/.test(datos.dia.trim())
     if (!valido) return
+
+    // Validar existencia de la fecha en el calendario
+    const fecha = new Date(anio, mes - 1, dia)
+    if (fecha.getFullYear() !== anio || fecha.getMonth() !== mes - 1 || fecha.getDate() !== dia) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['dia'],
+        message: 'La fecha no existe en el calendario',
+      })
+      return
+    }
+
     const hoy = new Date()
-    if (anio > hoy.getFullYear() || (anio === hoy.getFullYear() && mes > hoy.getMonth() + 1)) {
+    hoy.setHours(0, 0, 0, 0)
+    if (fecha > hoy) {
       contexto.addIssue({
         code: 'custom',
         path: ['anio'],
@@ -97,7 +112,7 @@ function aEntero(texto: string): number {
 
 /** Convierte el formulario al cuerpo de `POST /api/v1/mensualidades/generar`. */
 export function aPayloadGeneracion(datos: DatosGeneracion): Record<string, unknown> {
-  return { anio: aEntero(datos.anio), mes: aEntero(datos.mes) }
+  return { anio: aEntero(datos.anio), mes: aEntero(datos.mes), dia: aEntero(datos.dia) }
 }
 
 /** Convierte el formulario al cuerpo de `POST /api/v1/tarifas`. */

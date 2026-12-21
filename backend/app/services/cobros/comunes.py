@@ -56,20 +56,26 @@ def mes_abierto(db: Session, junta_id: int, fecha: date) -> None:
         )
 
 
-def validar_periodo(anio: int, mes: int) -> None:
-    """Rango válido y no futuros: solo se genera hasta el mes actual."""
+def validar_periodo(anio: int, mes: int, dia: int = 1) -> None:
+    """Rango válido, existencia de la fecha y no futura."""
     if not 1900 <= anio <= 2200:
         raise HTTPException(status_code=400, detail="Año fuera de rango.")
     if not 1 <= mes <= 12:
         raise HTTPException(status_code=400, detail="Mes debe estar entre 1 y 12.")
+    try:
+        f = date(anio, mes, dia)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail=f"La fecha {dia}/{mes}/{anio} no existe en el calendario.",
+        ) from None
     hoy = date.today()
-    if (anio, mes) > (hoy.year, hoy.month):
+    if f > hoy:
         raise HTTPException(
             status_code=400,
             detail=(
                 f"No se pueden generar mensualidades de un mes futuro "
-                f"({nombre_mes(mes)} de {anio}); el mes actual es "
-                f"{nombre_mes(hoy.month)} de {hoy.year}."
+                f"({f.isoformat()}); hoy es {hoy.isoformat()}."
             ),
         )
 

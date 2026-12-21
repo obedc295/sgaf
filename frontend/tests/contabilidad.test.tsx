@@ -48,6 +48,7 @@ function control(parcial: Partial<ControlMensual> = {}): ControlMensual {
       cortada: 2,
       monto_adeudado: '1040.00',
     },
+    movimientos: [],
     ...parcial,
   }
 }

@@ -64,7 +64,7 @@ export function FormConexionNueva({
     handleSubmit,
     control,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<DatosConexionNueva>({
     resolver: zodResolver(esquemaConexionNueva),
     defaultValues: {
@@ -103,10 +103,10 @@ export function FormConexionNueva({
       <SelectorLugar
         valor={valorLugar}
         cambiar={(v) => {
-          setValue('modoLugar', v.modoLugar, { shouldValidate: true })
-          setValue('id_lugar', v.id_lugar, { shouldValidate: true })
-          setValue('ubicacion_lugar', v.ubicacion_lugar, { shouldValidate: true })
-          setValue('padre_lugar', v.padre_lugar, { shouldValidate: true })
+          setValue('modoLugar', v.modoLugar, { shouldValidate: isSubmitted })
+          setValue('id_lugar', v.id_lugar, { shouldValidate: isSubmitted })
+          setValue('ubicacion_lugar', v.ubicacion_lugar, { shouldValidate: isSubmitted })
+          setValue('padre_lugar', v.padre_lugar, { shouldValidate: isSubmitted })
         }}
         error={
           (errors.id_lugar?.message as string | undefined) ??
@@ -146,14 +146,14 @@ export function FormConexionNueva({
         </div>
       </div>
 
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onExito} className={CLASE_BOTON_SECUNDARIO}>
+      <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onExito} className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}>
           Cancelar
         </button>
         <button
           type="submit"
           disabled={isSubmitting || crear.isPending}
-          className={CLASE_BOTON_PRIMARIO}
+          className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
         >
           {isSubmitting || crear.isPending ? 'Creando…' : 'Crear conexión'}
         </button>
@@ -178,7 +178,7 @@ export function FormConexionEdicion({
     handleSubmit,
     control,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<DatosConexionEdicion>({
     resolver: zodResolver(esquemaConexionEdicion),
     defaultValues: {
@@ -222,10 +222,10 @@ export function FormConexionEdicion({
         existenteObligatorio={false}
         etiqueta="Lugar de la conexión (vacío = no cambiar)"
         cambiar={(v) => {
-          setValue('modoLugar', v.modoLugar, { shouldValidate: true })
-          setValue('id_lugar', v.id_lugar, { shouldValidate: true })
-          setValue('ubicacion_lugar', v.ubicacion_lugar, { shouldValidate: true })
-          setValue('padre_lugar', v.padre_lugar, { shouldValidate: true })
+          setValue('modoLugar', v.modoLugar, { shouldValidate: isSubmitted })
+          setValue('id_lugar', v.id_lugar, { shouldValidate: isSubmitted })
+          setValue('ubicacion_lugar', v.ubicacion_lugar, { shouldValidate: isSubmitted })
+          setValue('padre_lugar', v.padre_lugar, { shouldValidate: isSubmitted })
         }}
         error={errors.ubicacion_lugar?.message as string | undefined}
         idCampo="edicion-lugar"
@@ -267,14 +267,14 @@ export function FormConexionEdicion({
         </label>
       )}
 
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onExito} className={CLASE_BOTON_SECUNDARIO}>
+      <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onExito} className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}>
           Cancelar
         </button>
         <button
           type="submit"
           disabled={isSubmitting || modificar.isPending}
-          className={CLASE_BOTON_PRIMARIO}
+          className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
         >
           {isSubmitting || modificar.isPending ? 'Guardando…' : 'Guardar cambios'}
         </button>

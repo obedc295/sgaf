@@ -3,12 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useConexion } from '../hooks'
 import { EstadoCarga, EstadoError, EstadoVacio } from '../../comun/estados'
 import { Modal } from '../componentes/Modal'
-import { EtiquetaCorte, EtiquetaEstado } from '../componentes/Etiquetas'
+import { EtiquetaEstadoConexion } from '../componentes/Etiquetas'
+import { formatoMonto } from '../../cobros/utilidades'
 import { FormConexionEdicion } from '../formularios/FormConexion'
 import { FormCorte, FormReconexion, FormTitular } from '../formularios/FormTitularCorte'
 import { useAuth } from '../../auth/AuthContext'
 import { puede } from '../../../lib/permisos'
-import { CLASE_BOTON_PRIMARIO, CLASE_BOTON_SECUNDARIO } from '../componentes/campos'
+import { CLASE_BOTON_PRIMARIO, CLASE_BOTON_SECUNDARIO, CLASE_MONTO } from '../componentes/campos'
 
 type Accion = 'titular' | 'corte' | 'reconexion' | 'edicion' | null
 
@@ -55,22 +56,21 @@ export function ConexionPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3 sm:items-center">
           <button
             type="button"
             onClick={() => navigate(rutaFicha)}
             aria-label="Volver"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             ← Volver
           </button>
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-xs text-slate-500">Conexión #{pegue.id_pegue}</p>
-            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold text-slate-900">
+            <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-slate-900 sm:text-2xl">
               {pegue.ubicacion ?? 'Sin lugar'}
-              <EtiquetaEstado estado={pegue.estado} />
-              <EtiquetaCorte cortada={pegue.cortada} />
+              <EtiquetaEstadoConexion estado={pegue.estado} cortada={pegue.cortada} />
             </h1>
           </div>
         </div>
@@ -78,14 +78,14 @@ export function ConexionPage() {
           <button
             type="button"
             onClick={() => setAccion('edicion')}
-            className={CLASE_BOTON_SECUNDARIO}
+            className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}
           >
             Editar conexión
           </button>
         )}
       </div>
 
-      <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Personas</dt>
           <dd className="mt-1 text-lg font-semibold text-slate-900">
@@ -94,7 +94,9 @@ export function ConexionPage() {
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Costo de conexión</dt>
-          <dd className="mt-1 text-lg font-semibold text-slate-900">L {pegue.costo_conexion}</dd>
+          <dd className={`mt-1 text-lg font-semibold text-slate-900 ${CLASE_MONTO}`}>
+            {formatoMonto(pegue.costo_conexion)}
+          </dd>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Fecha de instalación</dt>
@@ -104,7 +106,9 @@ export function ConexionPage() {
         </div>
         <div className="rounded-xl border border-teal-200 bg-teal-50 p-4">
           <dt className="text-teal-800">Saldo de conexión</dt>
-          <dd className="mt-1 text-lg font-semibold text-teal-900">L {saldo_conexion}</dd>
+          <dd className={`mt-1 text-lg font-semibold text-teal-900 ${CLASE_MONTO}`}>
+            {formatoMonto(saldo_conexion)}
+          </dd>
         </div>
       </dl>
 
@@ -140,28 +144,46 @@ export function ConexionPage() {
         {titularidades.length === 0 ? (
           <p className="text-sm text-slate-500">Sin registros.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                <tr>
-                  <th className="py-2 pr-4">Persona</th>
-                  <th className="py-2 pr-4">Desde</th>
-                  <th className="py-2 pr-4">Hasta</th>
-                  <th className="py-2">Motivo</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {titularidades.map((t) => (
-                  <tr key={t.id_titularidad}>
-                    <td className="py-2 pr-4 font-medium text-slate-800">{t.nombre_persona}</td>
-                    <td className="py-2 pr-4 text-slate-600">{t.fecha_inicio}</td>
-                    <td className="py-2 pr-4 text-slate-600">{t.fecha_fin ?? '—'}</td>
-                    <td className="py-2 text-slate-600">{t.motivo ?? '—'}</td>
+          <>
+            <ul className="flex flex-col gap-2 md:hidden">
+              {titularidades.map((t) => (
+                <li
+                  key={t.id_titularidad}
+                  className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
+                >
+                  <p className="font-medium text-slate-900">{t.nombre_persona}</p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {t.fecha_inicio} → {t.fecha_fin ?? 'vigente'}
+                  </p>
+                  {t.motivo && <p className="mt-1 text-xs text-slate-500">{t.motivo}</p>}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th className="py-2 pr-4">Persona</th>
+                    <th className="py-2 pr-4">Desde</th>
+                    <th className="py-2 pr-4">Hasta</th>
+                    <th className="py-2">Motivo</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {titularidades.map((t) => (
+                    <tr key={t.id_titularidad}>
+                      <td className="py-2 pr-4 font-medium text-slate-800">{t.nombre_persona}</td>
+                      <td className="py-2 pr-4 whitespace-nowrap text-slate-600">{t.fecha_inicio}</td>
+                      <td className="py-2 pr-4 whitespace-nowrap text-slate-600">
+                        {t.fecha_fin ?? '—'}
+                      </td>
+                      <td className="py-2 text-slate-600">{t.motivo ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -192,30 +214,56 @@ export function ConexionPage() {
         {cortes.length === 0 ? (
           <p className="text-sm text-slate-500">Sin cortes registrados.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                <tr>
-                  <th className="py-2 pr-4">Fecha de corte</th>
-                  <th className="py-2 pr-4">Motivo</th>
-                  <th className="py-2">Reconexión</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {cortes.map((c) => (
-                  <tr key={c.id_corte}>
-                    <td className="py-2 pr-4 font-medium text-slate-800">{c.fecha_corte}</td>
-                    <td className="py-2 pr-4 text-slate-600">{c.motivo ?? '—'}</td>
-                    <td className="py-2">
-                      {c.fecha_reconexion ?? (
-                        <span className="text-xs font-medium text-red-700">Corte abierto</span>
-                      )}
-                    </td>
+          <>
+            <ul className="flex flex-col gap-2 md:hidden">
+              {cortes.map((c) => (
+                <li
+                  key={c.id_corte}
+                  className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-slate-900">{c.fecha_corte}</span>
+                    {c.fecha_reconexion ? (
+                      <span className="text-xs text-slate-600">
+                        Reconexión: {c.fecha_reconexion}
+                      </span>
+                    ) : (
+                      <span className="whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
+                        Corte abierto
+                      </span>
+                    )}
+                  </div>
+                  {c.motivo && <p className="mt-1 text-xs text-slate-500">{c.motivo}</p>}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th className="py-2 pr-4">Fecha de corte</th>
+                    <th className="py-2 pr-4">Motivo</th>
+                    <th className="py-2">Reconexión</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {cortes.map((c) => (
+                    <tr key={c.id_corte}>
+                      <td className="py-2 pr-4 whitespace-nowrap font-medium text-slate-800">
+                        {c.fecha_corte}
+                      </td>
+                      <td className="py-2 pr-4 text-slate-600">{c.motivo ?? '—'}</td>
+                      <td className="py-2 whitespace-nowrap">
+                        {c.fecha_reconexion ?? (
+                          <span className="text-xs font-semibold text-red-700">Corte abierto</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -231,10 +279,11 @@ export function ConexionPage() {
         ) : (
           <ul className="flex flex-col gap-2 text-sm">
             {tareas.map((t) => (
-              <li key={t.id_tarea} className="flex items-center justify-between gap-3">
+              <li key={t.id_tarea} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-700">{t.descripcion}</span>
                 <span className="text-slate-500">
-                  L {t.valor_equivalente} · {t.fecha}
+                  <span className={CLASE_MONTO}>{formatoMonto(t.valor_equivalente)}</span> ·{' '}
+                  <span className="whitespace-nowrap">{t.fecha}</span>
                 </span>
               </li>
             ))}

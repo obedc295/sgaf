@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ErrorApi } from '../../../lib/api'
 import { AlertaError } from '../../abonados/componentes/AlertaError'
 import {
+  CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
   CLASE_ERROR,
   CLASE_INPUT,
@@ -13,7 +14,14 @@ import { useComprobantes, useConceptosEgreso, useCrearEgreso, useTiposComprobant
 import { subirArchivoComprobante } from '../api'
 import type { Egreso } from '../tipos'
 
-const HOY = new Date().toISOString().slice(0, 10)
+/** Fecha local en formato ISO: `toISOString` usa UTC y por la tarde ya
+ * devolvería el día siguiente, dejando el egreso con fecha "futura". */
+const HOY = (() => {
+  const d = new Date()
+  const mes = String(d.getMonth() + 1).padStart(2, '0')
+  const dia = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${mes}-${dia}`
+})()
 
 /**
  * Registro de un egreso con su comprobante obligatorio (CU-05 pasos 3–6,
@@ -36,7 +44,7 @@ export function FormEgreso({
     register,
     handleSubmit,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<DatosEgreso>({
     resolver: zodResolver(esquemaEgreso),
     defaultValues: {
@@ -58,7 +66,7 @@ export function FormEgreso({
 
   const alCambiarModo = (valor: 'nuevo' | 'existente') => {
     setModo(valor)
-    setValue('modo', valor, { shouldValidate: true })
+    setValue('modo', valor, { shouldValidate: isSubmitted })
   }
   const alEnviar = async (datos: DatosEgreso) => {
     setErrorServidor(null)
@@ -207,14 +215,14 @@ export function FormEgreso({
         <p className="mt-1 text-xs text-slate-500">JPG, PNG, WEBP o PDF de hasta 5 MB.</p>
       </div>
 
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCerrar} className={CLASE_BOTON_SECUNDARIO}>
+      <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onCerrar} className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}>
           Cancelar
         </button>
         <button
           type="submit"
           disabled={crear.isPending || isSubmitting}
-          className="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+          className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
         >
           {crear.isPending ? 'Registrando…' : 'Registrar egreso'}
         </button>
@@ -316,7 +324,7 @@ function Existente({ register, errors }: { register: Campos; errors: Errores }) 
         <label htmlFor="comprobante-buscar" className="mb-1 block text-sm font-medium text-slate-700">
           Buscar comprobante por proveedor o número
         </label>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <input
             id="comprobante-buscar"
             type="search"
@@ -329,9 +337,9 @@ function Existente({ register, errors }: { register: Campos; errors: Errores }) 
               }
             }}
             placeholder="Ej. Ferretería, FC-00123"
-            className={`${CLASE_INPUT} max-w-sm`}
+            className={`${CLASE_INPUT} sm:max-w-sm`}
           />
-          <button type="button" onClick={() => setQ(texto.trim())} className={CLASE_BOTON_SECUNDARIO}>
+          <button type="button" onClick={() => setQ(texto.trim())} className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}>
             Buscar
           </button>
         </div>

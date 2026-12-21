@@ -70,12 +70,13 @@ test.describe('mora y estado de cuenta (Fase 08)', () => {
 
     // Se filtra por el lugar propio: el listado de la junta tiene muchas filas.
     await page.getByLabel('Lugar').selectOption({ label: lugar })
-    await expect(page.getByText(nombre)).toBeVisible()
-    await expect(page.getByText('Moroso', { exact: true }).first()).toBeVisible()
+    const tabla = page.getByRole('table')
+    await expect(tabla.getByText(nombre)).toBeVisible()
+    await expect(tabla.getByText('Moroso', { exact: true }).first()).toBeVisible()
     await expect(page.getByText(/Moroso desde 2 meses vencidos/)).toBeVisible()
 
     // --- Estado de cuenta ------------------------------------------------
-    await page.getByRole('link', { name: 'Estado de cuenta', exact: true }).click()
+    await tabla.getByRole('link', { name: 'Estado de cuenta', exact: true }).click()
     await expect(page).toHaveURL(/\/mora\/estado\/\d+$/)
     await expect(page.getByRole('heading', { name: new RegExp(lugar) })).toBeVisible()
     await expect(page.getByText(nombre)).toBeVisible()
@@ -108,7 +109,7 @@ test.describe('mora y estado de cuenta (Fase 08)', () => {
     await page.getByRole('button', { name: 'Cobrar', exact: true }).click()
     await page.getByLabel(/Buscar conexión por nombre/).fill(nombre)
     await page.getByRole('button', { name: 'Buscar', exact: true }).click()
-    await page.getByRole('link', { name: 'Cobrar' }).click()
+    await page.getByRole('table').getByRole('link', { name: 'Cobrar' }).click()
     await expect(page).toHaveURL(/\/cobros\/\d+$/)
     await page.getByRole('checkbox', { name: new RegExp(anio) }).check()
     await page.getByLabel('Quién paga *').fill(nombre)
@@ -122,7 +123,7 @@ test.describe('mora y estado de cuenta (Fase 08)', () => {
     await page.getByLabel('Buscar recibo').fill(nombre)
     await page.getByRole('button', { name: 'Buscar', exact: true }).click()
 
-    await page.getByRole('button', { name: 'Anular' }).click()
+    await page.getByRole('table').getByRole('button', { name: 'Anular' }).click()
     const dialogo = page.getByRole('dialog', { name: 'Anular ingreso' })
     await expect(dialogo).toBeVisible()
     await dialogo.getByRole('button', { name: 'Confirmar anulación' }).click()

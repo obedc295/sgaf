@@ -9,3 +9,4 @@ uvicorn[standard]==0.58.0
 argon2-cffi==25.1.0
 fpdf2==2.9.0
 python-multipart==0.0.20
+openpyxl==3.1.5

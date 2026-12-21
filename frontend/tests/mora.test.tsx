@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -234,13 +234,14 @@ describe('MorososPage (CU-04 pasos 3–5)', () => {
     const { llamadas } = montar('/mora', <MorososPage />)
 
     expect(await screen.findByText(/Moroso desde 2 meses vencidos/)).toBeInTheDocument()
-    expect(screen.getByText('María López')).toBeInTheDocument()
-    expect(screen.getByText('9999-0001')).toBeInTheDocument()
-    expect(screen.getByText('Moroso')).toBeInTheDocument()
-    // Monto en la fila y en la tarjeta de totales.
-    expect(screen.getAllByText('L 390.00')).toHaveLength(2)
+    const tabla = screen.getByRole('table')
+    expect(within(tabla).getByText('María López')).toBeInTheDocument()
+    expect(within(tabla).getByText('9999-0001')).toBeInTheDocument()
+    expect(within(tabla).getByText('Moroso')).toBeInTheDocument()
+    // Monto en la tabla, tarjeta móvil y tarjeta de totales.
+    expect(within(tabla).getByText('L 390.00')).toBeInTheDocument()
 
-    const enlace = screen.getByRole('link', { name: 'Estado de cuenta' })
+    const enlace = within(tabla).getByRole('link', { name: 'Estado de cuenta' })
     expect(enlace).toHaveAttribute('href', '/mora/estado/10')
 
     await waitFor(() => {
@@ -299,9 +300,10 @@ describe('Anulación de ingresos (CU-03 2d)', () => {
     const { llamadas } = montar('/cobros', <CobrosPage />)
 
     await user.click(await screen.findByRole('button', { name: 'Recibos' }))
-    expect(await screen.findByText('000042')).toBeInTheDocument()
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText('000042')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Anular' }))
+    await user.click(within(tabla).getByRole('button', { name: 'Anular' }))
     const dialogo = screen.getByRole('dialog', { name: 'Anular ingreso' })
     expect(dialogo).toBeInTheDocument()
 
@@ -325,8 +327,9 @@ describe('Anulación de ingresos (CU-03 2d)', () => {
     montar('/cobros', <CobrosPage />, { permisos: ['registrar_cobros'] })
 
     await user.click(await screen.findByRole('button', { name: 'Recibos' }))
-    expect(await screen.findByText('000042')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument()
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText('000042')).toBeInTheDocument()
+    expect(within(tabla).getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Anular' })).not.toBeInTheDocument()
   })
 })

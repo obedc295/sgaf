@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -211,7 +211,8 @@ describe('EgresosPage (CU-05 consulta y registro)', () => {
     const user = userEvent.setup()
     const { llamadas } = montar()
 
-    await user.click(await screen.findByRole('button', { name: 'Anular' }))
+    const tabla = await screen.findByRole('table')
+    await user.click(within(tabla).getByRole('button', { name: 'Anular' }))
     expect(screen.getByRole('dialog', { name: 'Anular egreso' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Confirmar anulación' }))
@@ -229,17 +230,17 @@ describe('EgresosPage (CU-05 consulta y registro)', () => {
     expect(llamada?.cuerpo).toEqual({ motivo: 'Registro equivocado' })
 
     await waitFor(() => {
-      expect(screen.getByText('Anulado')).toBeInTheDocument()
+      expect(within(tabla).getByText('Anulado')).toBeInTheDocument()
     })
-    expect(screen.getByText(/Registro equivocado/)).toBeInTheDocument()
+    expect(within(tabla).getByText(/Registro equivocado/)).toBeInTheDocument()
   })
 
   it('oculta el alta y la anulación a quien no tiene gestionar_egresos', async () => {
     montar(['ver_informes'])
 
-    expect(await screen.findByRole('button', { name: 'Ver comprobante' })).toBeInTheDocument()
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByRole('button', { name: 'Ver comprobante' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nuevo egreso' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Anular' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ver comprobante' })).toBeInTheDocument()
   })
 })

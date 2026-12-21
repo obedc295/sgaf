@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useConexiones } from '../../abonados/hooks'
 import { EstadoCarga, EstadoError, EstadoVacio } from '../../comun/estados'
 import { Modal } from '../../abonados/componentes/Modal'
-import { EtiquetaCorte, EtiquetaEstado } from '../../abonados/componentes/Etiquetas'
+import { EtiquetaEstadoConexion } from '../../abonados/componentes/Etiquetas'
 import { AlertaError } from '../../abonados/componentes/AlertaError'
 import { useAuth } from '../../auth/AuthContext'
 import { puede } from '../../../lib/permisos'
@@ -16,9 +16,13 @@ import { FormAnulacion } from '../formularios/FormAnulacion'
 import { formatoMonto } from '../utilidades'
 import type { ReciboFila } from '../tipos'
 import {
+  CLASE_BOTON_ACCION_PRIMARIA_TARJETA,
+  CLASE_BOTON_ACCION_TARJETA,
+  CLASE_BOTON_PELIGRO_TARJETA,
   CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
   CLASE_INPUT,
+  CLASE_MONTO,
 } from '../../abonados/componentes/campos'
 
 const POR_PAGINA = 20
@@ -64,7 +68,7 @@ export function CobrosPage() {
         )}
       </div>
 
-      <nav aria-label="Secciones de cobros" className="flex flex-wrap gap-2">
+      <nav aria-label="Secciones de cobros" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {PESTANAS.map((p) => (
           <button
             key={p.id}
@@ -73,8 +77,12 @@ export function CobrosPage() {
             aria-current={pestana === p.id ? 'page' : undefined}
             className={
               pestana === p.id
-                ? 'rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white'
-                : 'rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50'
+                ? `inline-flex min-h-[44px] items-center justify-center rounded-lg bg-teal-700 px-3 py-2 text-center text-sm font-semibold text-white transition-colors sm:whitespace-nowrap sm:px-4 ${
+                    p.id === 'generar' ? 'col-span-2 sm:col-span-1' : ''
+                  }`
+                : `inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-center text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:whitespace-nowrap sm:px-4 ${
+                    p.id === 'generar' ? 'col-span-2 sm:col-span-1' : ''
+                  }`
             }
           >
             {p.etiqueta}
@@ -86,9 +94,9 @@ export function CobrosPage() {
         <section className="flex flex-col gap-4">
           <form
             onSubmit={alBuscar}
-            className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"
+            className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:flex-wrap sm:items-end"
           >
-            <div className="min-w-56 flex-1">
+            <div className="min-w-0 flex-1 sm:min-w-56">
               <label htmlFor="buscar-conexion" className="mb-1 block text-sm font-medium text-slate-700">
                 Buscar conexión por nombre, identidad o clave
               </label>
@@ -101,7 +109,7 @@ export function CobrosPage() {
                 className={CLASE_INPUT}
               />
             </div>
-            <div className="flex gap-2 pb-1">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
               <button type="submit" className={CLASE_BOTON_PRIMARIO}>
                 Buscar
               </button>
@@ -137,49 +145,80 @@ export function CobrosPage() {
             />
           )}
           {conexiones && conexiones.items.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">Conexión</th>
-                    <th className="px-4 py-3">Titular</th>
-                    <th className="px-4 py-3">Estado</th>
-                    <th className="px-4 py-3">Personas</th>
-                    <th className="px-4 py-3 text-right">Acción</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {conexiones.items.map((c) => (
-                    <tr key={c.id_pegue} className="align-top hover:bg-slate-50/70">
-                      <td className="px-4 py-3">
-                        <span className="font-mono text-xs text-slate-500">#{c.id_pegue}</span>
-                        <p className="font-medium text-slate-900">{c.ubicacion ?? 'Sin lugar'}</p>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">
-                        {c.titular?.nombre_completo ?? 'Sin titular'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="flex flex-wrap gap-1.5">
-                          <EtiquetaEstado estado={c.estado} />
-                          <EtiquetaCorte cortada={c.cortada} />
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {c.num_personas === null ? 'Sin registrar' : c.num_personas}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Link
-                          to={`/cobros/${c.id_pegue}`}
-                          className="font-medium text-teal-700 hover:underline"
-                        >
-                          Cobrar
-                        </Link>
-                      </td>
+            <>
+              <ul className="flex flex-col gap-3 md:hidden">
+                {conexiones.items.map((c) => (
+                  <li
+                    key={c.id_pegue}
+                    className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900">
+                          {c.titular?.nombre_completo ?? 'Sin titular'}
+                        </p>
+                        <p className="mt-0.5 text-sm text-slate-600">
+                          {c.ubicacion ?? 'Sin lugar'}
+                        </p>
+                      </div>
+                      <EtiquetaEstadoConexion estado={c.estado} cortada={c.cortada} />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                      <span className="font-mono">Conexión #{c.id_pegue}</span>
+                      <span>
+                        {c.num_personas === null
+                          ? 'Personas sin registrar'
+                          : `${c.num_personas} persona(s)`}
+                      </span>
+                    </div>
+                    <Link to={`/cobros/${c.id_pegue}`} className={CLASE_BOTON_ACCION_PRIMARIA_TARJETA}>
+                      Cobrar
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3">Conexión</th>
+                      <th className="px-4 py-3">Titular</th>
+                      <th className="px-4 py-3">Estado</th>
+                      <th className="px-4 py-3">Personas</th>
+                      <th className="px-4 py-3 text-right">Acción</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {conexiones.items.map((c) => (
+                      <tr key={c.id_pegue} className="align-top hover:bg-slate-50/70">
+                        <td className="px-4 py-3">
+                          <span className="font-mono text-xs text-slate-500">#{c.id_pegue}</span>
+                          <p className="font-medium text-slate-900">{c.ubicacion ?? 'Sin lugar'}</p>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {c.titular?.nombre_completo ?? 'Sin titular'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <EtiquetaEstadoConexion estado={c.estado} cortada={c.cortada} />
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {c.num_personas === null ? 'Sin registrar' : c.num_personas}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Link
+                            to={`/cobros/${c.id_pegue}`}
+                            className="inline-flex min-h-[36px] items-center whitespace-nowrap font-medium text-teal-700 hover:underline"
+                          >
+                            Cobrar
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
       )}
@@ -245,8 +284,9 @@ function ListadoTarifas({ puedeCrear, onCerrar }: { puedeCrear: boolean; onCerra
                 )}
               </div>
               <p className="mt-1 text-slate-600">
-                Cargo base {formatoMonto(t.cargo_base)} + {formatoMonto(t.valor_x_persona)} por
-                persona · desde {t.vigente_desde}
+                Cargo base <span className={CLASE_MONTO}>{formatoMonto(t.cargo_base)}</span> +{' '}
+                <span className={CLASE_MONTO}>{formatoMonto(t.valor_x_persona)}</span> por persona ·
+                desde <span className="whitespace-nowrap">{t.vigente_desde}</span>
               </p>
             </li>
           ))}
@@ -323,9 +363,9 @@ function ListadoRecibos() {
     <section className="flex flex-col gap-4">
       <form
         onSubmit={alBuscar}
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"
+        className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:flex-wrap sm:items-end"
       >
-        <div className="min-w-56 flex-1">
+        <div className="min-w-0 flex-1 sm:min-w-56">
           <label htmlFor="buscar-recibo" className="mb-1 block text-sm font-medium text-slate-700">
             Buscar recibo
           </label>
@@ -338,7 +378,7 @@ function ListadoRecibos() {
             className={CLASE_INPUT}
           />
         </div>
-        <div className="flex gap-2 pb-1">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
           <button type="submit" className={CLASE_BOTON_PRIMARIO}>
             Buscar
           </button>
@@ -382,89 +422,165 @@ function ListadoRecibos() {
         />
       )}
       {data && data.items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Número</th>
-                <th className="px-4 py-3">Fecha</th>
-                <th className="px-4 py-3">Pagador</th>
-                <th className="px-4 py-3">Concepto</th>
-                <th className="px-4 py-3 text-right">Monto</th>
-                <th className="px-4 py-3 text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.items.map((r) => (
-                <tr key={r.id_recibo} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                    {String(r.numero).padStart(6, '0')}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">{r.fecha_emision}</td>
-                  <td className="px-4 py-3 font-medium text-slate-900">{r.nombre_pagador}</td>
-                  <td className="px-4 py-3 text-slate-600">{r.concepto}</td>
-                  <td className="px-4 py-3 text-right font-semibold text-slate-900">
+        <>
+          <ul className="flex flex-col gap-3 md:hidden">
+            {data.items.map((r) => (
+              <li
+                key={r.id_recibo}
+                className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900">{r.nombre_pagador}</p>
+                    <p className="mt-0.5 text-sm text-slate-600">{r.concepto}</p>
+                  </div>
+                  <p className={`text-base font-semibold text-slate-900 ${CLASE_MONTO}`}>
                     {formatoMonto(r.monto)}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex flex-col items-end gap-1">
-                      {r.anulado ? (
-                        <>
-                          <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
-                            <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
-                            Anulado
-                          </span>
-                          {r.motivo_anulacion && (
-                            <span className="max-w-44 text-xs text-slate-500">
-                              {r.motivo_anulacion}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          {r.archivo_disponible ? (
-                            <button
-                              type="button"
-                              onClick={() => void alDescargar(r.id_recibo)}
-                              className="font-medium text-teal-700 hover:underline"
-                            >
-                              Descargar PDF
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => void alReintentar(r.id_recibo)}
-                              disabled={reintentar.isPending}
-                              className="font-medium text-amber-700 hover:underline"
-                            >
-                              Generar PDF
-                            </button>
-                          )}
-                          {puedeAnular && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAviso(null)
-                                setAnulando(r)
-                              }}
-                              className="font-medium text-red-700 hover:underline"
-                            >
-                              Anular
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </td>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span className="font-mono whitespace-nowrap">
+                    Recibo {String(r.numero).padStart(6, '0')} · {r.fecha_emision}
+                  </span>
+                  {r.anulado && (
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
+                      Anulado
+                    </span>
+                  )}
+                </div>
+
+                {r.anulado && r.motivo_anulacion && (
+                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
+                    Motivo: {r.motivo_anulacion}
+                  </p>
+                )}
+
+                {!r.anulado && (
+                  <div className="flex flex-col gap-2">
+                    {r.archivo_disponible ? (
+                      <button
+                        type="button"
+                        onClick={() => void alDescargar(r.id_recibo)}
+                        className={CLASE_BOTON_ACCION_TARJETA}
+                      >
+                        Descargar PDF
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void alReintentar(r.id_recibo)}
+                        disabled={reintentar.isPending}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60"
+                      >
+                        Generar PDF
+                      </button>
+                    )}
+                    {puedeAnular && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAviso(null)
+                          setAnulando(r)
+                        }}
+                        className={CLASE_BOTON_PELIGRO_TARJETA}
+                      >
+                        Anular
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Número</th>
+                  <th className="px-4 py-3">Fecha</th>
+                  <th className="px-4 py-3">Pagador</th>
+                  <th className="px-4 py-3">Concepto</th>
+                  <th className="px-4 py-3 text-right">Monto</th>
+                  <th className="px-4 py-3 text-right">Acciones</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.items.map((r) => (
+                  <tr key={r.id_recibo} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-slate-600">
+                      {String(r.numero).padStart(6, '0')}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">
+                      {r.fecha_emision}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-900">{r.nombre_pagador}</td>
+                    <td className="px-4 py-3 text-slate-600">{r.concepto}</td>
+                    <td className={`px-4 py-3 text-right font-semibold text-slate-900 ${CLASE_MONTO}`}>
+                      {formatoMonto(r.monto)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex flex-col items-end gap-1">
+                        {r.anulado ? (
+                          <>
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                              <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
+                              Anulado
+                            </span>
+                            {r.motivo_anulacion && (
+                              <span className="max-w-44 text-xs text-slate-500">
+                                {r.motivo_anulacion}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {r.archivo_disponible ? (
+                              <button
+                                type="button"
+                                onClick={() => void alDescargar(r.id_recibo)}
+                                className="whitespace-nowrap font-medium text-teal-700 hover:underline"
+                              >
+                                Descargar PDF
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void alReintentar(r.id_recibo)}
+                                disabled={reintentar.isPending}
+                                className="whitespace-nowrap font-medium text-amber-700 hover:underline"
+                              >
+                                Generar PDF
+                              </button>
+                            )}
+                            {puedeAnular && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAviso(null)
+                                  setAnulando(r)
+                                }}
+                                className="whitespace-nowrap font-medium text-red-700 hover:underline"
+                              >
+                                Anular
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {data && data.total > POR_PAGINA && (
-        <nav aria-label="Paginación" className="flex items-center justify-between gap-3 text-sm text-slate-600">
+        <nav aria-label="Paginación" className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
           <button
             type="button"
             className={CLASE_BOTON_SECUNDARIO}
@@ -473,7 +589,7 @@ function ListadoRecibos() {
           >
             Anterior
           </button>
-          <span>
+          <span className="text-center text-xs sm:text-sm">
             Página {pagina} de {totalPaginas} ({data.total} resultados)
           </span>
           <button

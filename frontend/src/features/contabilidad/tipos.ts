@@ -7,6 +7,17 @@ export interface MovimientosPeriodo {
   anulados_monto: string
 }
 
+/** Fila del Control de Ingresos y Egresos (RF-11), numerada por el servidor. */
+export interface MovimientoControl {
+  numero: number
+  fecha: string
+  tipo: 'INGRESO' | 'EGRESO'
+  descripcion: string
+  monto: string
+  anulado: boolean
+  referencia: string | null
+}
+
 export interface ResumenAbonados {
   total_conexiones: number
   al_dia: number
@@ -27,6 +38,7 @@ export interface ControlMensual {
   cerrado_en: string | null
   notas_aclaratorias: string | null
   abonados: ResumenAbonados
+  movimientos: MovimientoControl[]
 }
 
 export interface EstadoMes {

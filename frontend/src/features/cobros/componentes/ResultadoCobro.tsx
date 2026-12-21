@@ -8,6 +8,7 @@ import { AlertaError } from '../../abonados/componentes/AlertaError'
 import {
   CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
+  CLASE_MONTO,
 } from '../../abonados/componentes/campos'
 
 /**
@@ -58,7 +59,7 @@ export function ResultadoCobro({
         <h2 className="text-base font-semibold text-emerald-900">
           Cobro registrado · Recibo No. {String(resultado.recibo.numero).padStart(6, '0')}
         </h2>
-        <span className="text-lg font-semibold text-emerald-900">
+        <span className={`text-lg font-semibold text-emerald-900 ${CLASE_MONTO}`}>
           {formatoMonto(resultado.recibo.monto)}
         </span>
       </div>
@@ -89,13 +90,13 @@ export function ResultadoCobro({
 
       <AlertaError mensaje={error} />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {pdfDisponible ? (
           <button
             type="button"
             onClick={() => void alDescargar()}
             disabled={descargando}
-            className={CLASE_BOTON_PRIMARIO}
+            className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
           >
             {descargando ? 'Preparando…' : 'Descargar recibo (PDF)'}
           </button>
@@ -104,13 +105,17 @@ export function ResultadoCobro({
             type="button"
             onClick={() => void alReintentar()}
             disabled={reintentar.isPending}
-            className={CLASE_BOTON_PRIMARIO}
+            className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
           >
             {reintentar.isPending ? 'Generando…' : 'Generar PDF del recibo'}
           </button>
         )}
         {onNuevoCobro && (
-          <button type="button" onClick={onNuevoCobro} className={CLASE_BOTON_SECUNDARIO}>
+          <button
+            type="button"
+            onClick={onNuevoCobro}
+            className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}
+          >
             Nuevo cobro
           </button>
         )}

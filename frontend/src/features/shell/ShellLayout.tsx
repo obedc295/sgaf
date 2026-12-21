@@ -38,7 +38,7 @@ export function ShellLayout() {
           aria-label="Abrir menú"
           aria-expanded={menuAbierto}
           onClick={() => setMenuAbierto(true)}
-          className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 md:hidden"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 md:hidden"
         >
           <IconoMenu className="size-5" />
         </button>
@@ -60,7 +60,7 @@ export function ShellLayout() {
           <button
             type="button"
             onClick={() => navigate('/seleccionar-junta')}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Cambiar junta
           </button>
@@ -68,7 +68,7 @@ export function ShellLayout() {
         <button
           type="button"
           onClick={() => void alSalir()}
-          className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-200"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-200"
         >
           <IconoSalir className="size-4" />
           <span className="hidden sm:inline">Cerrar sesión</span>
@@ -83,7 +83,7 @@ export function ShellLayout() {
           onCerrar={() => setMenuAbierto(false)}
         />
         <main id="contenido" className="min-w-0 flex-1 px-4 py-6 md:px-8">
-          <div className="mx-auto max-w-5xl">
+          <div className="mx-auto max-w-6xl">
             <Outlet />
           </div>
         </main>

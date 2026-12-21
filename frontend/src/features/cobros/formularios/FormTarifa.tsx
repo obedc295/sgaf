@@ -84,11 +84,15 @@ export function FormTarifa({ onExito }: { onExito: () => void }) {
       <p className="text-xs text-slate-500">
         El cobro por mensualidad es cargo base + valor por persona × personas registradas.
       </p>
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onExito} className={CLASE_BOTON_SECUNDARIO}>
+      <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onExito} className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}>
           Cancelar
         </button>
-        <button type="submit" disabled={crear.isPending || isSubmitting} className={CLASE_BOTON_PRIMARIO}>
+        <button
+          type="submit"
+          disabled={crear.isPending || isSubmitting}
+          className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
+        >
           {crear.isPending ? 'Guardando…' : 'Crear tarifa'}
         </button>
       </div>

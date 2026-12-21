@@ -579,3 +579,28 @@ def test_generar_rechaza_mes_futuro(
     alta = cliente.post("/api/v1/mensualidades/generar", json=cuerpo, headers=headers)
     assert alta.status_code == 400, alta.text
     assert "futuro" in alta.json()["detail"].lower()
+
+
+def test_generar_rechaza_fecha_invalida_o_futura(
+    cliente: TestClient, engine: Engine, ids_junta_a: dict[str, int]
+) -> None:
+    """Valida que fechas inexistentes (ej. 30 de febrero) y futuras con día rechacen con 400."""
+    headers = _sesion(cliente, engine, ids_junta_a)
+
+    # Fecha inexistente
+    resp = cliente.post(
+        "/api/v1/mensualidades/generar/preview",
+        json={"anio": 2026, "mes": 2, "dia": 30},
+        headers=headers,
+    )
+    assert resp.status_code == 400
+
+    # Fecha futura explícita
+    hoy = date.today()
+    resp_futura = cliente.post(
+        "/api/v1/mensualidades/generar/preview",
+        json={"anio": hoy.year + 1, "mes": 1, "dia": 1},
+        headers=headers,
+    )
+    assert resp_futura.status_code == 400
+    assert "futuro" in resp_futura.json()["detail"].lower()

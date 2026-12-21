@@ -23,7 +23,7 @@ def previsualizar_generacion(
 ) -> GeneracionPreviewSalida:
     """Cuántas mensualidades se crearían y por cuánto, sin escribir nada."""
     assert sesion.junta_id is not None
-    return servicio.preview_generar(db, sesion.junta_id, datos.anio, datos.mes)
+    return servicio.preview_generar(db, sesion.junta_id, datos.anio, datos.mes, datos.dia)
 
 
 @router.post(
@@ -38,4 +38,6 @@ def generar_mensualidades(
 ) -> GeneracionSalida:
     """Crea las mensualidades pendientes del período (montos congelados)."""
     assert sesion.junta_id is not None
-    return servicio.generar(db, sesion.junta_id, sesion.id_usuario, datos.anio, datos.mes)
+    return servicio.generar(
+        db, sesion.junta_id, sesion.id_usuario, datos.anio, datos.mes, datos.dia
+    )

@@ -99,14 +99,14 @@ export function FormPersona({ persona, onExito }: { persona: Persona; onExito: (
         </div>
       </div>
 
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onExito} className={CLASE_BOTON_SECUNDARIO}>
+      <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onExito} className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}>
           Cancelar
         </button>
         <button
           type="submit"
           disabled={isSubmitting || modificar.isPending}
-          className={CLASE_BOTON_PRIMARIO}
+          className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
         >
           {isSubmitting || modificar.isPending ? 'Guardando…' : 'Guardar cambios'}
         </button>

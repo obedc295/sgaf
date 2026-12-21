@@ -1,7 +1,7 @@
 /** Etiquetas de estado del padrón (CU-02): estado de conexión y corte. */
 
 const CHIP_BASE =
-  'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium'
+  'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium'
 
 export function EtiquetaEstado({ estado }: { estado: string }) {
   const activo = estado === 'ACTIVO'
@@ -25,11 +25,33 @@ export function EtiquetaEstado({ estado }: { estado: string }) {
 export function EtiquetaCorte({ cortada }: { cortada: boolean }) {
   if (!cortada) return null
   return (
-    <span className={`${CHIP_BASE} border-red-200 bg-red-50 text-red-700`}>
+    <span className={`${CHIP_BASE} border-red-200 bg-red-50 font-semibold text-red-700`}>
       <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
       Cortada
     </span>
   )
+}
+
+/**
+ * Muestra un único estado principal de conexión: si está cortada, `Cortada`
+ * toma el protagonismo para evitar confundir al tesorero con `Activa` + `Cortada`.
+ */
+export function EtiquetaEstadoConexion({
+  estado,
+  cortada,
+}: {
+  estado: string
+  cortada: boolean
+}) {
+  if (cortada) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <EtiquetaCorte cortada />
+        {estado !== 'ACTIVO' && <EtiquetaEstado estado={estado} />}
+      </span>
+    )
+  }
+  return <EtiquetaEstado estado={estado} />
 }
 
 export function Etiqueta({ texto, tono = 'slate' }: { texto: string; tono?: 'slate' | 'teal' }) {

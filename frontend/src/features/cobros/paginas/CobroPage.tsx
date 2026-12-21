@@ -7,7 +7,7 @@ import type { CobroPreview, CobroResultado } from '../tipos'
 import { formatoMonto, formatoPeriodo } from '../utilidades'
 import { EstadoCarga, EstadoError, EstadoVacio } from '../../comun/estados'
 import { Modal } from '../../abonados/componentes/Modal'
-import { EtiquetaCorte, EtiquetaEstado } from '../../abonados/componentes/Etiquetas'
+import { EtiquetaEstadoConexion } from '../../abonados/componentes/Etiquetas'
 import { AlertaError } from '../../abonados/componentes/AlertaError'
 import { FormCobroConexion } from '../formularios/FormCobroConexion'
 import { FormTarea } from '../formularios/FormTarea'
@@ -18,6 +18,7 @@ import {
   CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
   CLASE_INPUT,
+  CLASE_MONTO,
 } from '../../abonados/componentes/campos'
 
 const HOY = new Date().toISOString().slice(0, 10)
@@ -153,26 +154,25 @@ export function CobroPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3 sm:items-center">
           <button
             type="button"
             onClick={() => navigate('/cobros')}
             aria-label="Volver"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             ← Volver
           </button>
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-xs text-slate-500">Conexión #{data.id_pegue}</p>
-            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold text-slate-900">
+            <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-slate-900 sm:text-2xl">
               {data.ubicacion ?? 'Sin lugar'}
-              <EtiquetaEstado estado={data.estado} />
-              <EtiquetaCorte cortada={data.cortada} />
+              <EtiquetaEstadoConexion estado={data.estado} cortada={data.cortada} />
             </h1>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <button
             type="button"
             onClick={() => setAccion('conexion')}
@@ -194,7 +194,7 @@ export function CobroPage() {
         </div>
       </div>
 
-      <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Titular</dt>
           <dd className="mt-1 font-semibold text-slate-900">{data.titular?.nombre_completo ?? 'Sin titular'}</dd>
@@ -207,20 +207,23 @@ export function CobroPage() {
         </div>
         <div className="rounded-xl border border-teal-200 bg-teal-50 p-4">
           <dt className="text-teal-700">Total pendiente</dt>
-          <dd className="mt-1 text-lg font-semibold text-teal-900">
+          <dd className={`mt-1 text-lg font-semibold text-teal-900 ${CLASE_MONTO}`}>
             {formatoMonto(data.total_pendiente)}
           </dd>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Saldo de conexión</dt>
-          <dd className="mt-1 font-semibold text-slate-900">{formatoMonto(data.saldo_conexion)}</dd>
+          <dd className={`mt-1 font-semibold text-slate-900 ${CLASE_MONTO}`}>
+            {formatoMonto(data.saldo_conexion)}
+          </dd>
         </div>
       </dl>
 
       {data.tarifa ? (
         <p className="text-sm text-slate-600">
           Tarifa vigente: <strong>{data.tarifa.descripcion}</strong> · cargo base{' '}
-          {formatoMonto(data.tarifa.cargo_base)} + {formatoMonto(data.tarifa.valor_x_persona)} por
+          <span className={CLASE_MONTO}>{formatoMonto(data.tarifa.cargo_base)}</span> +{' '}
+          <span className={CLASE_MONTO}>{formatoMonto(data.tarifa.valor_x_persona)}</span> por
           persona.
         </p>
       ) : (
@@ -272,21 +275,24 @@ export function CobroPage() {
                 return (
                   <li key={p.id_mensualidad}>
                     <label
-                      className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm ${
+                      className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm ${
                         activo
                           ? 'border-teal-600 bg-teal-50 text-teal-900'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-2.5">
                         <input
                           type="checkbox"
+                          className="size-4 shrink-0"
                           checked={activo}
                           onChange={() => alternar(p.id_mensualidad)}
                         />
                         {formatoPeriodo(p.anio, p.mes)}
                       </span>
-                      <span className="font-semibold">{formatoMonto(p.monto)}</span>
+                      <span className={`font-semibold ${CLASE_MONTO}`}>
+                        {formatoMonto(p.monto)}
+                      </span>
                     </label>
                   </li>
                 )
@@ -397,23 +403,25 @@ export function CobroPage() {
                     Total calculado por el servidor. No se admiten pagos parciales.
                   </p>
                 </div>
-                <span className="text-2xl font-semibold">{formatoMonto(vistaPrevia.total)}</span>
+                <span className={`text-2xl font-semibold ${CLASE_MONTO}`}>
+                  {formatoMonto(vistaPrevia.total)}
+                </span>
               </div>
             </output>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <p className="text-sm text-slate-600">
               {hayEleccion
                 ? `Selección: ${seleccionados.length} mes(es) y ${totalAdelantados} por adelantado.`
                 : 'Seleccione al menos un mes completo o indique meses por adelantado.'}
             </p>
-            <div className="flex gap-2">
+            <div className="flex w-full gap-2 sm:w-auto">
               {!vistaPrevia ? (
                 <button
                   type="submit"
                   disabled={!hayEleccion || isSubmitting || preview.isPending}
-                  className={CLASE_BOTON_PRIMARIO}
+                  className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
                 >
                   {preview.isPending ? 'Calculando…' : 'Calcular total'}
                 </button>
@@ -421,7 +429,7 @@ export function CobroPage() {
                 <button
                   type="submit"
                   disabled={cobrar.isPending || isSubmitting}
-                  className={CLASE_BOTON_PRIMARIO}
+                  className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
                 >
                   {cobrar.isPending
                     ? 'Registrando…'

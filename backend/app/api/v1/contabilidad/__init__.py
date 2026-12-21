@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from . import cierres, comprobantes, egresos
+from . import cierres, comprobantes, conciliaciones, egresos
 
 router = APIRouter()
 router.include_router(comprobantes.router)
 router.include_router(egresos.router)
 router.include_router(cierres.router)
+router.include_router(conciliaciones.router)

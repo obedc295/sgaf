@@ -38,7 +38,7 @@ export function MenuLateral({
             type="button"
             aria-label="Cerrar menú"
             onClick={onCerrar}
-            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
           >
             <IconoCerrar className="size-5" />
           </button>
@@ -53,7 +53,7 @@ export function MenuLateral({
                   end={s.ruta === '/'}
                   onClick={onCerrar}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    `flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                       isActive
                         ? 'bg-teal-700 text-white'
                         : 'text-slate-700 hover:bg-slate-100'

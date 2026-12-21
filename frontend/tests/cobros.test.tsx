@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -283,19 +283,21 @@ describe('CobrosPage (sección de cobros)', () => {
   it('lista la conexión para cobrar y abre la pantalla de cobro', async () => {
     const user = userEvent.setup()
     montarRuta('/cobros', <CobrosPage />)
-    expect(await screen.findByText('Sector Centro')).toBeInTheDocument()
-    const enlace = screen.getByRole('link', { name: 'Cobrar' })
+    const tabla = await screen.findByRole('table')
+    expect(within(tabla).getByText('Sector Centro')).toBeInTheDocument()
+    const enlace = within(tabla).getByRole('link', { name: 'Cobrar' })
     expect(enlace).toHaveAttribute('href', '/cobros/10')
 
     await user.click(screen.getByRole('button', { name: 'Recibos' }))
-    expect(await screen.findByText('000042')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument()
+    const tablaRecibos = await screen.findByRole('table')
+    expect(within(tablaRecibos).getByText('000042')).toBeInTheDocument()
+    expect(within(tablaRecibos).getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument()
   })
 
   it('generar: mes actual preseleccionado, sin meses futuros y aviso de omitidas', async () => {
     const user = userEvent.setup()
     montarRuta('/cobros', <CobrosPage />)
-    await screen.findByText('Sector Centro')
+    await screen.findByRole('table')
     await user.click(screen.getByRole('button', { name: 'Generar mensualidades' }))
 
     const hoy = new Date()

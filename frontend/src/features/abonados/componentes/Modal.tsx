@@ -27,7 +27,7 @@ export function Modal({
   return (
     <div
       role="presentation"
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 pt-14 sm:pt-20"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCerrar()
       }}
@@ -35,20 +35,22 @@ export function Modal({
       <dialog
         open
         aria-label={titulo}
-        className={` relative m-0 block w-full ${ancho} rounded-xl border border-slate-200 bg-white p-5 shadow-xl`}
+        className={`relative m-auto flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden sm:max-h-[calc(100dvh-2.5rem)] ${ancho} rounded-xl border border-slate-200 bg-white shadow-xl`}
       >
-        <div className="mb-4 flex items-center justify-between gap-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
           <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>
           <button
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar"
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <IconoCerrar className="size-5" />
           </button>
         </div>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          {children}
+        </div>
       </dialog>
     </div>
   )

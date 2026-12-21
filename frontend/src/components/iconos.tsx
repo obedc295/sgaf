@@ -109,6 +109,19 @@ export const IconoGota = (p: Props) => (
   </Svg>
 )
 
+export const IconoCheque = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8.5 12.5 2.5 2.5 4.5-5" />
+  </Svg>
+)
+
+export const IconoFlecha = (p: Props) => (
+  <Svg {...p}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Svg>
+)
+
 export const ICONOS_SECCION: Record<string, (p: Props) => ReactElement> = {
   Inicio: IconoInicio,
   'Abonados y conexiones': IconoAbonados,

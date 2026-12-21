@@ -101,14 +101,14 @@ def _existentes(db: Session, junta_id: int, anio: int, mes: int) -> int:
 
 
 def _plan(
-    db: Session, junta_id: int, anio: int, mes: int
+    db: Session, junta_id: int, anio: int, mes: int, dia: int
 ) -> tuple[list[tuple[Pegue, Decimal]], int, int]:
     """Devuelve (plan con monto, existentes, sin_personas) para preview y alta."""
     candidatas = _candidatas(db, junta_id, anio, mes)
     if not candidatas:
         return [], _existentes(db, junta_id, anio, mes), 0
 
-    tarifa = tarifas.tarifa_vigente(db, junta_id, date(anio, mes, 1))
+    tarifa = tarifas.tarifa_vigente(db, junta_id, date(anio, mes, dia))
     plan: list[tuple[Pegue, Decimal]] = []
     cobra_por_persona = tarifa.valor_x_persona > 0
     sin_personas = 0
@@ -122,10 +122,12 @@ def _plan(
     return plan, _existentes(db, junta_id, anio, mes), sin_personas
 
 
-def preview_generar(db: Session, junta_id: int, anio: int, mes: int) -> GeneracionPreviewSalida:
-    comunes.validar_periodo(anio, mes)
+def preview_generar(
+    db: Session, junta_id: int, anio: int, mes: int, dia: int
+) -> GeneracionPreviewSalida:
+    comunes.validar_periodo(anio, mes, dia)
     comunes.mes_abierto(db, junta_id, date(anio, mes, 1))
-    plan, existentes, sin_personas = _plan(db, junta_id, anio, mes)
+    plan, existentes, sin_personas = _plan(db, junta_id, anio, mes, dia)
     montos = [m for _, m in plan]
     return GeneracionPreviewSalida(
         anio=anio,
@@ -139,11 +141,13 @@ def preview_generar(db: Session, junta_id: int, anio: int, mes: int) -> Generaci
     )
 
 
-def generar(db: Session, junta_id: int, id_usuario: int, anio: int, mes: int) -> GeneracionSalida:
+def generar(
+    db: Session, junta_id: int, id_usuario: int, anio: int, mes: int, dia: int
+) -> GeneracionSalida:
     """Crea las mensualidades pendientes del período en una transacción."""
-    comunes.validar_periodo(anio, mes)
+    comunes.validar_periodo(anio, mes, dia)
     comunes.mes_abierto(db, junta_id, date(anio, mes, 1))
-    plan, existentes, sin_personas = _plan(db, junta_id, anio, mes)
+    plan, existentes, sin_personas = _plan(db, junta_id, anio, mes, dia)
 
     creadas = 0
     total = Decimal("0")

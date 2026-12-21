@@ -3,7 +3,7 @@
 import type { EstadoMora } from '../tipos'
 
 const CHIP_BASE =
-  'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium'
+  'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium'
 
 const ETIQUETAS: Record<EstadoMora, { texto: string; clases: string; punto: string }> = {
   MOROSO: {
