@@ -33,7 +33,7 @@ _docs = _activo("SGAF_DOCS")
 
 app = FastAPI(
     title="SGAF — API",
-    version="0.1.14",
+    version="0.1.15",
     docs_url="/docs" if _docs else None,
     redoc_url="/redoc" if _docs else None,
     openapi_url="/openapi.json" if _docs else None,

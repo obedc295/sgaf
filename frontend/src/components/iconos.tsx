@@ -122,6 +122,28 @@ export const IconoFlecha = (p: Props) => (
   </Svg>
 )
 
+export const IconoOjo = (p: Props) => (
+  <Svg {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+)
+
+export const IconoOjoCerrado = (p: Props) => (
+  <Svg {...p}>
+    <path d="M3 3 21 21" />
+    <path d="M10.6 10.6a3 3 0 0 0 4.2 4.2" />
+    <path d="M9.9 5.2A9.9 9.9 0 0 1 12 5c6 0 9.5 7 9.5 7a13.6 13.6 0 0 1-2.4 3.6M6.6 6.6A13.6 13.6 0 0 0 2.5 12C4 16 7.5 19 12 19c1.3 0 2.5-.2 3.6-.6" />
+  </Svg>
+)
+
+export const IconoUsuario = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M4.5 20c.9-3.6 3.9-6 7.5-6s6.6 2.4 7.5 6" />
+  </Svg>
+)
+
 export const ICONOS_SECCION: Record<string, (p: Props) => ReactElement> = {
   Inicio: IconoInicio,
   'Abonados y conexiones': IconoAbonados,
@@ -131,5 +153,5 @@ export const ICONOS_SECCION: Record<string, (p: Props) => ReactElement> = {
   'Contabilidad y cierres': IconoContabilidad,
   'Informes y exportaciones': IconoInformes,
   Documentos: IconoDocumentos,
-  Administración: IconoAdmin,
+  'Usuarios y roles': IconoAdmin,
 }

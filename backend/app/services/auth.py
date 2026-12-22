@@ -37,6 +37,13 @@ from app.schemas.auth import (
 logger = logging.getLogger("sgaf.auth")
 
 _ERROR_CREDENCIALES = "Usuario o contraseña incorrectos"
+_ERROR_BLOQUEO = "Demasiados intentos. Intente más tarde."
+
+# Límite de fuerza bruta persistido en BD (Fase 14): 5 fallos seguidos →
+# 15 minutos de bloqueo. El limitador en memoria queda solo para usuarios
+# inexistentes, donde no hay fila que acumular.
+MAX_INTENTOS = 5
+MINUTOS_BLOQUEO = 15
 
 
 def membresias(db: Session, id_usuario: int) -> list[MembresiaSalida]:
@@ -59,34 +66,50 @@ def membresias(db: Session, id_usuario: int) -> list[MembresiaSalida]:
     ]
 
 
+def _registrar_fallo(db: Session, usuario: Usuario) -> None:
+    """Suma un intento fallido y bloquea 15 min al llegar a 5 (Fase 14)."""
+    usuario.intentos_fallidos = (usuario.intentos_fallidos or 0) + 1
+    if usuario.intentos_fallidos >= MAX_INTENTOS:
+        usuario.bloqueado_hasta = datetime.now(UTC) + timedelta(minutes=MINUTOS_BLOQUEO)
+    db.commit()
+
+
 def login(db: Session, nombre_usuario: str, password: str, origen: str) -> LoginSalida:
     """CU-01: abre sesión si el usuario existe, está activo y la contraseña
     coincide con la huella guardada. Mensaje único para cualquier fallo."""
     nombre = nombre_usuario.strip()
     clave = nombre.lower()
 
-    if limitador.bloqueado(clave):
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Demasiados intentos. Intente más tarde.",
-        )
-
     usuario = db.scalar(select(Usuario).where(Usuario.nombre_usuario == nombre))
-    if usuario is None:
-        verificar_password_fantasma(password)
-        valido = False
-    else:
-        valido = verify_password(usuario.password_hash, password)
 
-    if usuario is None or not valido or not usuario.activo:
+    if usuario is None:
+        # Sin fila en BD que acumule fallos: límite en memoria (anti-
+        # enumeración en un solo proceso) + hash fantasma para igualar tiempos.
+        if limitador.bloqueado(clave):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=_ERROR_BLOQUEO
+            )
+        verificar_password_fantasma(password)
         limitador.registrar_fallo(clave)
         logger.warning("Login fallido para %r desde %s", clave, origen)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_ERROR_CREDENCIALES)
 
-    limitador.reiniciar(clave)
+    ahora = datetime.now(UTC)
+    if usuario.bloqueado_hasta is not None and usuario.bloqueado_hasta > ahora:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=_ERROR_BLOQUEO)
+
+    valido = verify_password(usuario.password_hash, password)
+    if not valido or not usuario.activo:
+        _registrar_fallo(db, usuario)
+        logger.warning("Login fallido para %r desde %s", clave, origen)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_ERROR_CREDENCIALES)
+
+    if usuario.intentos_fallidos or usuario.bloqueado_hasta is not None:
+        usuario.intentos_fallidos = 0
+        usuario.bloqueado_hasta = None
+        db.commit()
 
     token = nuevo_token()
-    ahora = datetime.now(UTC)
     sesion = Sesion(
         id_usuario=usuario.id_usuario,
         token_hash=hash_token(token),
@@ -101,6 +124,7 @@ def login(db: Session, nombre_usuario: str, password: str, origen: str) -> Login
         expira_en=sesion.expira_en,
         usuario=UsuarioSalida(id_usuario=usuario.id_usuario, nombre_usuario=usuario.nombre_usuario),
         membresias=membresias(db, usuario.id_usuario),
+        debe_cambiar_password=usuario.debe_cambiar_password,
     )
 
 
@@ -196,6 +220,7 @@ def ver_sesion(db: Session, sesion: SesionActual) -> SesionSalida:
         usuario=UsuarioSalida(id_usuario=sesion.id_usuario, nombre_usuario=sesion.nombre_usuario),
         junta=contexto_junta(db, sesion),
         expira_en=sesion.expira_en,
+        debe_cambiar_password=sesion.debe_cambiar_password,
     )
 
 

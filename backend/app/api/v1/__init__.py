@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from . import auth, salud
+from . import auth, salud, usuarios
 from .cobros import router as router_cobros
 from .contabilidad import router as router_contabilidad
 from .documentos import router as router_documentos
@@ -29,6 +29,7 @@ from .padron import router as router_padron
 api_v1 = APIRouter()
 api_v1.include_router(auth.router)
 api_v1.include_router(salud.router)
+api_v1.include_router(usuarios.router)
 api_v1.include_router(router_padron)
 api_v1.include_router(router_cobros)
 api_v1.include_router(router_mora)

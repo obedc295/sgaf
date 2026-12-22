@@ -15,6 +15,8 @@ interface ResultadoLogin {
   ok: boolean
   /** true si hay varias juntas y debe mostrarse el selector. */
   variasJuntas: boolean
+  /** true si aún debe cambiar la contraseña (obligatorio antes de usar el sistema). */
+  cambioPassword?: boolean
   mensaje?: string
 }
 
@@ -24,10 +26,14 @@ interface AuthValor {
   /** true mientras se rehidrata la sesión o se cambia de junta. */
   cargando: boolean
   error: string | null
+  /** true si el servidor obliga a cambiar la contraseña (Fase 14). */
+  cambioPasswordPendiente: boolean
   login: (nombre: string, password: string) => Promise<ResultadoLogin>
   activarJunta: (juntaId: number) => Promise<void>
   salir: () => Promise<void>
   limpiarError: () => void
+  /** Marca el cambio de contraseña como cumplido (tras POST /perfil/password). */
+  passwordCambiada: () => void
 }
 
 const AuthContext = createContext<AuthValor | null>(null)
@@ -42,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [junta, setJunta] = useState<JuntaInfo | null>(null)
   const [cargando, setCargando] = useState<boolean>(() => leerSesion() !== null)
   const [error, setError] = useState<string | null>(null)
+  const [cambioPasswordPendiente, setCambioPasswordPendiente] = useState(false)
 
   // Rehidrata la junta activa desde el servidor (la junta vive ahí, D-030).
   useEffect(() => {
@@ -51,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((info) => {
         if (!vivo) return
         setJunta(info.junta)
+        setCambioPasswordPendiente(info.debe_cambiar_password === true)
         setCargando(false)
       })
       .catch(() => {
@@ -58,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         borrarSesion()
         setSesion(null)
         setJunta(null)
+        setCambioPasswordPendiente(false)
         setCargando(false)
       })
     return () => {
@@ -70,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const al401 = () => {
       setSesion(null)
       setJunta(null)
+      setCambioPasswordPendiente(false)
       setCargando(false)
     }
     window.addEventListener('sgaf:401', al401)
@@ -96,8 +106,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       guardarSesion(r)
       setSesion(r)
       setJunta(juntaActiva)
+      setCambioPasswordPendiente(r.debe_cambiar_password === true)
       setCargando(false)
-      return { ok: true, variasJuntas: r.membresias.length > 1 }
+      return {
+        ok: true,
+        variasJuntas: r.membresias.length > 1,
+        cambioPassword: r.debe_cambiar_password === true,
+      }
     } catch (e) {
       setCargando(false)
       setError(mensajeDeError(e))
@@ -131,15 +146,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     borrarSesion()
     setSesion(null)
     setJunta(null)
+    setCambioPasswordPendiente(false)
     setCargando(false)
     setError(null)
   }, [])
 
   const limpiarError = useCallback(() => setError(null), [])
 
+  const passwordCambiada = useCallback(() => setCambioPasswordPendiente(false), [])
+
   const valor = useMemo<AuthValor>(
-    () => ({ sesion, junta, cargando, error, login, activarJunta, salir, limpiarError }),
-    [sesion, junta, cargando, error, login, activarJunta, salir, limpiarError],
+    () => ({
+      sesion,
+      junta,
+      cargando,
+      error,
+      cambioPasswordPendiente,
+      login,
+      activarJunta,
+      salir,
+      limpiarError,
+      passwordCambiada,
+    }),
+    [
+      sesion,
+      junta,
+      cargando,
+      error,
+      cambioPasswordPendiente,
+      login,
+      activarJunta,
+      salir,
+      limpiarError,
+      passwordCambiada,
+    ],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

@@ -8,10 +8,12 @@ import { EstadoCarga, EstadoError } from '../comun/estados'
  * servidor (D-030), no en el navegador.
  */
 export function SelectorJuntaPage() {
-  const { sesion, junta, cargando, error, activarJunta } = useAuth()
+  const { sesion, junta, cargando, error, activarJunta, cambioPasswordPendiente } = useAuth()
   const navigate = useNavigate()
 
   if (!sesion) return <Navigate to="/login" replace />
+  // Contraseña temporal sin cambiar: primero se define la definitiva.
+  if (cambioPasswordPendiente) return <Navigate to="/cambiar-password" replace />
   if (junta && !cargando) return <Navigate to="/" replace />
 
   const elegir = async (juntaId: number) => {

@@ -6,12 +6,15 @@ Uso (con migraciones aplicadas):
 
 Crea: junta de demostración, roles, permisos, asignación de permisos a roles,
 catálogos operativos iniciales (informe 6.6.1), correlativo RECIBO, tarifa
-inicial (cargo fijo) y el parámetro de mora de la junta (D-049).
+inicial (cargo fijo), el parámetro de mora de la junta (D-049) y, si la junta
+demo no tiene conexiones, 12 conexiones sintéticas (más de una página de 10)
+para probar el paginador de «Cobrar» en local y E2E.
 Si la variable SGAF_DEV_PASSWORD está definida (solo entorno local), crea el
 usuario de desarrollo `tesoreria` con membresía TESORERIA en la junta demo.
-NO inserta personas reales. El umbral de mora es el provisional del informe
-(2 meses) y cada junta puede cambiarlo en su configuración (D-011 sigue
-pendiente para confirmar el valor y definir exenciones).
+NO inserta personas reales (las demo son sintéticas y marcadas como tales).
+El umbral de mora es el provisional del informe (2 meses) y cada junta puede
+cambiarlo en su configuración (D-011 sigue pendiente para confirmar el valor
+y definir exenciones).
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ BACKEND = RAIZ / "backend"
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-from sqlalchemy import select  # noqa: E402
+from sqlalchemy import func, select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.models import (  # noqa: E402
@@ -36,12 +39,16 @@ from app.models import (  # noqa: E402
     Correlativo,
     EstadoPegue,
     Junta,
+    Lugar,
+    Pegue,
     Permiso,
+    Persona,
     Rol,
     RolPermiso,
     Tarifa,
     TipoComprobante,
     TipoDocumento,
+    Titularidad,
     Usuario,
     UsuarioJunta,
 )
@@ -153,6 +160,10 @@ JUNTA_DEMO = {
     "nombre": "Junta Administradora de Agua Potable Aldea Guadalajara",
 }
 
+# Más de POR_PAGINA_CONEXIONES (10 en la UI) para que el paginador de la
+# pestaña «Cobrar» tenga una segunda página en local y en el E2E de CI.
+CONEXIONES_DEMO = 12
+
 
 def sembrar(session: Session) -> dict[str, int]:
     """Inserta lo que falte. Ejecutar varias veces no duplica filas."""
@@ -261,6 +272,55 @@ def sembrar(session: Session) -> dict[str, int]:
             )
         )
         conteos["configuracion"] = 1
+
+    # Conexiones sintéticas de la junta demo (no son personas reales).
+    # Necesarias para el paginador de «Cobrar» en local y E2E ( > 10 filas ).
+    n_pegues = (
+        session.scalar(
+            select(func.count()).select_from(Pegue).where(Pegue.junta_id == junta.id_junta)
+        )
+        or 0
+    )
+    if n_pegues < CONEXIONES_DEMO:
+        estado = session.scalar(select(EstadoPegue).where(EstadoPegue.nombre == "ACTIVO"))
+        assert estado is not None
+        lugar = session.scalar(
+            select(Lugar).where(Lugar.junta_id == junta.id_junta).order_by(Lugar.id_lugar)
+        )
+        if lugar is None:
+            lugar = Lugar(
+                junta_id=junta.id_junta,
+                ubicacion="Sector Demo",
+                tipo_lugar="SECTOR",
+            )
+            session.add(lugar)
+            session.flush()
+        faltan = CONEXIONES_DEMO - int(n_pegues)
+        for i in range(int(n_pegues) + 1, CONEXIONES_DEMO + 1):
+            persona = Persona(
+                junta_id=junta.id_junta,
+                nombre_completo=f"Demo Conexión {i:02d}",
+                identidad=None,
+            )
+            pegue = Pegue(
+                junta_id=junta.id_junta,
+                id_lugar=lugar.id_lugar,
+                id_estado_pegue=estado.id_estado_pegue,
+                num_personas=3,
+                costo_conexion=Decimal("0.00"),
+            )
+            session.add_all([persona, pegue])
+            session.flush()
+            session.add(
+                Titularidad(
+                    junta_id=junta.id_junta,
+                    id_pegue=pegue.id_pegue,
+                    id_persona=persona.id_persona,
+                    fecha_inicio=date(2026, 1, 1),
+                    creado_por=None,
+                )
+            )
+        conteos["conexiones_demo"] = faltan
 
     # Usuarios de desarrollo local (solo con SGAF_DEV_PASSWORD; nunca en prod).
     # `admin` (ADMIN_JUNTA) existe para probar flujos con `importar_datos`

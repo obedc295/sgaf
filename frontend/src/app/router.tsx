@@ -1,9 +1,11 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '../features/auth/AuthContext'
 import { LoginPage } from '../features/auth/LoginPage'
+import { CambiarPasswordPage } from '../features/auth/CambioPassword'
 import { SelectorJuntaPage } from '../features/auth/SelectorJuntaPage'
 import { ShellLayout } from '../features/shell/ShellLayout'
 import { InicioPage } from '../features/inicio/InicioPage'
+import { PerfilPage } from '../features/perfil/PerfilPage'
 import { VistaSeccion } from '../features/comun/VistaSeccion'
 import { RutaPermiso } from '../features/comun/RutaPermiso'
 import { AbonadosPage } from '../features/abonados/paginas/AbonadosPage'
@@ -17,10 +19,12 @@ import { EgresosPage } from '../features/egresos/paginas/EgresosPage'
 import { ContabilidadPage } from '../features/contabilidad/paginas/ContabilidadPage'
 import { InformesPage } from '../features/informes/paginas/InformesPage'
 import { DocumentosPage } from '../features/documentos/paginas/DocumentosPage'
+import { UsuariosPage } from '../features/usuarios/paginas/UsuariosPage'
 import { SECCIONES } from '../lib/permisos'
 
 // Abonados (06), cobros (07), mora (08), egresos/contabilidad (09),
-// informes (10) y documentos (11) tienen sus propias rutas más abajo.
+// informes (10), documentos (11) y usuarios/roles (14) tienen sus propias
+// rutas más abajo.
 const seccionesPendientes = SECCIONES.filter(
   (s) =>
     s.ruta !== '/' &&
@@ -30,7 +34,8 @@ const seccionesPendientes = SECCIONES.filter(
     s.ruta !== '/egresos' &&
     s.ruta !== '/contabilidad' &&
     s.ruta !== '/informes' &&
-    s.ruta !== '/documentos',
+    s.ruta !== '/documentos' &&
+    s.ruta !== '/administracion',
 )
 
 export function Router() {
@@ -39,9 +44,11 @@ export function Router() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/cambiar-password" element={<CambiarPasswordPage />} />
           <Route path="/seleccionar-junta" element={<SelectorJuntaPage />} />
           <Route element={<ShellLayout />}>
             <Route path="/" element={<InicioPage />} />
+            <Route path="/perfil" element={<PerfilPage />} />
             <Route
               path="/abonados"
               element={
@@ -127,6 +134,14 @@ export function Router() {
               element={
                 <RutaPermiso codigo="gestionar_documentos">
                   <DocumentosPage />
+                </RutaPermiso>
+              }
+            />
+            <Route
+              path="/administracion"
+              element={
+                <RutaPermiso codigo="gestionar_usuarios">
+                  <UsuariosPage />
                 </RutaPermiso>
               }
             />

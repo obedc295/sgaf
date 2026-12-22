@@ -3,18 +3,20 @@ import { Navigate, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { EstadoCarga } from '../comun/estados'
 import { MenuLateral } from './MenuLateral'
-import { IconoGota, IconoMenu, IconoSalir } from '../../components/iconos'
+import { IconoGota, IconoMenu, IconoSalir, IconoUsuario } from '../../components/iconos'
 
 /**
  * Armazón de la aplicación: encabezado con contexto de junta (D-030),
  * menú condicionado por permisos (D-033), cajón en móvil y contenido.
+ * El nombre de usuario lleva a «Mi perfil» (Fase 14).
  */
 export function ShellLayout() {
-  const { sesion, junta, cargando, salir } = useAuth()
+  const { sesion, junta, cargando, salir, cambioPasswordPendiente } = useAuth()
   const [menuAbierto, setMenuAbierto] = useState(false)
   const navigate = useNavigate()
 
   if (!sesion) return <Navigate to="/login" replace />
+  if (cambioPasswordPendiente) return <Navigate to="/cambiar-password" replace />
   if (cargando && !junta) return <EstadoCarga texto="Cargando sesión…" />
   if (!junta) return <Navigate to="/seleccionar-junta" replace />
 
@@ -53,9 +55,15 @@ export function ShellLayout() {
           </p>
         </div>
 
-        <span className="hidden text-sm text-slate-600 sm:inline">
-          {sesion.usuario.nombre_usuario}
-        </span>
+        <button
+          type="button"
+          onClick={() => navigate('/perfil')}
+          aria-label={`Mi perfil de ${sesion.usuario.nombre_usuario}`}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+        >
+          <IconoUsuario className="size-5 shrink-0" />
+          <span className="hidden max-w-[10rem] truncate sm:inline">{sesion.usuario.nombre_usuario}</span>
+        </button>
         {sesion.membresias.length > 1 && (
           <button
             type="button"

@@ -35,9 +35,9 @@ export const SECCIONES: SeccionMenu[] = [
   { ruta: '/documentos', titulo: 'Documentos', permiso: 'gestionar_documentos', fase: '11' },
   {
     ruta: '/administracion',
-    titulo: 'Administración',
+    titulo: 'Usuarios y roles',
     permiso: 'gestionar_usuarios',
-    fase: '13',
+    fase: '14',
   },
 ]
 

@@ -11,13 +11,26 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.security import hash_token
 from app.models import Junta, Permiso, Rol, RolPermiso, Sesion, Usuario, UsuarioJunta
+
+# Rutas que siguen permitidas cuando el usuario debe cambiar su contraseña
+# (Fase 14): rehidratar sesión, elegir junta, cerrar sesión y el propio
+# cambio. Cualquier otra responde 403 hasta que la cambie.
+RUTAS_CAMBIO_PASSWORD = frozenset(
+    {
+        "/api/v1/auth/sesion",
+        "/api/v1/auth/junta",
+        "/api/v1/auth/logout",
+        "/api/v1/perfil",
+        "/api/v1/perfil/password",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -30,6 +43,7 @@ class SesionActual:
     rol_nombre: str | None
     permisos: frozenset[str]
     expira_en: datetime
+    debe_cambiar_password: bool = False
 
 
 def _sin_sesion() -> HTTPException:
@@ -41,6 +55,7 @@ def _sin_sesion() -> HTTPException:
 
 
 async def get_sesion(
+    request: Request,
     authorization: str | None = Header(None),
     db: Session = Depends(get_db),
 ) -> SesionActual:
@@ -59,6 +74,12 @@ async def get_sesion(
     usuario = db.get(Usuario, sesion.id_usuario)
     if usuario is None or not usuario.activo:
         raise _sin_sesion()
+
+    if usuario.debe_cambiar_password and request.url.path not in RUTAS_CAMBIO_PASSWORD:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Debe cambiar su contraseña para continuar",
+        )
 
     junta_id: int | None = None
     id_rol: int | None = None
@@ -96,6 +117,7 @@ async def get_sesion(
         rol_nombre=rol_nombre,
         permisos=permisos,
         expira_en=sesion.expira_en,
+        debe_cambiar_password=usuario.debe_cambiar_password,
     )
 
 

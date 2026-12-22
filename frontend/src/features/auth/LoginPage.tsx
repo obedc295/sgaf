@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from './AuthContext'
 import { EstadoCarga } from '../comun/estados'
+import { CampoPassword } from '../comun/CampoPassword'
 import { IconoGota } from '../../components/iconos'
 
 const esquema = z.object({
@@ -28,7 +29,10 @@ export function LoginPage() {
 
   const alEnviar = async (datos: Formulario) => {
     const r = await login(datos.usuario, datos.password)
-    if (r.ok) navigate(r.variasJuntas ? '/seleccionar-junta' : '/', { replace: true })
+    if (!r.ok) return
+    // Contraseña temporal sin cambiar: no se deja usar el sistema.
+    if (r.cambioPassword) navigate('/cambiar-password', { replace: true })
+    else navigate(r.variasJuntas ? '/seleccionar-junta' : '/', { replace: true })
   }
 
   return (
@@ -65,25 +69,13 @@ export function LoginPage() {
             )}
           </div>
 
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">
-              Contraseña
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              aria-invalid={!!errors.password}
-              aria-describedby={errors.password ? 'error-password' : undefined}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-              {...register('password')}
-            />
-            {errors.password && (
-              <p id="error-password" role="alert" className="mt-1 text-xs text-red-700">
-                {errors.password.message}
-              </p>
-            )}
-          </div>
+          <CampoPassword
+            id="password"
+            etiqueta="Contraseña"
+            autoComplete="current-password"
+            error={errors.password?.message}
+            registro={register('password')}
+          />
 
           {error && (
             <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2">
