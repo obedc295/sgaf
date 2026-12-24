@@ -9,7 +9,7 @@ describe('mapa menú → permisos (D-033)', () => {
   it('fiscalía no ve cobros ni egresos', () => {
     const fiscalia = ['ver_abonados_conexiones', 'ver_estado_cuenta', 'ver_informes', 'exportar_informes', 'gestionar_documentos']
     const rutas = seccionesPermitidas(fiscalia).map((s) => s.ruta)
-    expect(rutas).toContain('/')
+    expect(rutas).toContain('/inicio')
     expect(rutas).toContain('/abonados')
     expect(rutas).toContain('/mora')
     expect(rutas).toContain('/informes')
@@ -35,7 +35,7 @@ describe('mapa menú → permisos (D-033)', () => {
   })
 
   it('sin permisos solo ve Inicio', () => {
-    expect(seccionesPermitidas([]).map((s) => s.ruta)).toEqual(['/'])
+    expect(seccionesPermitidas([]).map((s) => s.ruta)).toEqual(['/inicio'])
   })
 
   it('puede exige el código exacto', () => {

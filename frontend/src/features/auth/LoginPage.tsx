@@ -23,7 +23,7 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<Formulario>({ resolver: zodResolver(esquema) })
 
-  if (sesion && junta) return <Navigate to="/" replace />
+  if (sesion && junta) return <Navigate to="/inicio" replace />
   if (sesion && !cargando) return <Navigate to="/seleccionar-junta" replace />
   if (sesion && cargando) return <EstadoCarga texto="Cargando sesión…" />
 
@@ -32,7 +32,7 @@ export function LoginPage() {
     if (!r.ok) return
     // Contraseña temporal sin cambiar: no se deja usar el sistema.
     if (r.cambioPassword) navigate('/cambiar-password', { replace: true })
-    else navigate(r.variasJuntas ? '/seleccionar-junta' : '/', { replace: true })
+    else navigate(r.variasJuntas ? '/seleccionar-junta' : '/inicio', { replace: true })
   }
 
   return (

@@ -5,6 +5,7 @@ import { CambiarPasswordPage } from '../features/auth/CambioPassword'
 import { SelectorJuntaPage } from '../features/auth/SelectorJuntaPage'
 import { ShellLayout } from '../features/shell/ShellLayout'
 import { InicioPage } from '../features/inicio/InicioPage'
+import { LandingPage } from '../features/landing/LandingPage'
 import { PerfilPage } from '../features/perfil/PerfilPage'
 import { VistaSeccion } from '../features/comun/VistaSeccion'
 import { RutaPermiso } from '../features/comun/RutaPermiso'
@@ -27,7 +28,7 @@ import { SECCIONES } from '../lib/permisos'
 // rutas más abajo.
 const seccionesPendientes = SECCIONES.filter(
   (s) =>
-    s.ruta !== '/' &&
+    s.ruta !== '/inicio' &&
     s.ruta !== '/abonados' &&
     s.ruta !== '/cobros' &&
     s.ruta !== '/mora' &&
@@ -43,11 +44,12 @@ export function Router() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/cambiar-password" element={<CambiarPasswordPage />} />
           <Route path="/seleccionar-junta" element={<SelectorJuntaPage />} />
           <Route element={<ShellLayout />}>
-            <Route path="/" element={<InicioPage />} />
+            <Route path="/inicio" element={<InicioPage />} />
             <Route path="/perfil" element={<PerfilPage />} />
             <Route
               path="/abonados"
@@ -149,7 +151,7 @@ export function Router() {
               <Route key={s.ruta} path={s.ruta} element={<VistaSeccion seccion={s} />} />
             ))}
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/inicio" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

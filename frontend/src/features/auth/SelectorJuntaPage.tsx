@@ -14,7 +14,7 @@ export function SelectorJuntaPage() {
   if (!sesion) return <Navigate to="/login" replace />
   // Contraseña temporal sin cambiar: primero se define la definitiva.
   if (cambioPasswordPendiente) return <Navigate to="/cambiar-password" replace />
-  if (junta && !cargando) return <Navigate to="/" replace />
+  if (junta && !cargando) return <Navigate to="/inicio" replace />
 
   const elegir = async (juntaId: number) => {
     try {

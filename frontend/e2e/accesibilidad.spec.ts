@@ -21,6 +21,12 @@ async function violacionesGraves(page: import('@playwright/test').Page) {
 }
 
 test.describe('accesibilidad (Fase 12, axe-core)', () => {
+  test('landing pública sin violaciones graves o críticas', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(await violacionesGraves(page)).toEqual([])
+  })
+
   test('login sin violaciones graves o críticas', async ({ page }) => {
     await page.goto('/login')
     await expect(page.getByLabel('Usuario')).toBeVisible()

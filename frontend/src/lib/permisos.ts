@@ -10,7 +10,7 @@ export interface SeccionMenu {
 }
 
 export const SECCIONES: SeccionMenu[] = [
-  { ruta: '/', titulo: 'Inicio', permiso: null, fase: '05' },
+  { ruta: '/inicio', titulo: 'Inicio', permiso: null, fase: '05' },
   {
     ruta: '/abonados',
     titulo: 'Abonados y conexiones',

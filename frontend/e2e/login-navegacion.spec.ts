@@ -2,6 +2,14 @@ import { expect, test } from '@playwright/test'
 import { iniciarSesion } from './ayudas'
 
 test.describe('login, navegación y logout', () => {
+  test('landing pública en / lleva al inicio de sesión', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.getByRole('link', { name: 'Iniciar sesión' }).first().click()
+    await expect(page).toHaveURL(/\/login/)
+    await expect(page.getByRole('heading', { name: 'SGAF' })).toBeVisible()
+  })
+
   test('credenciales inválidas muestran error en español', async ({ page }) => {
     await iniciarSesion(page, 'tesoreria', 'clave_incorrecta')
     await expect(page.getByRole('alert')).toContainText(

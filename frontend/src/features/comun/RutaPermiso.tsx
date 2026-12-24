@@ -14,6 +14,6 @@ export function RutaPermiso({ codigo, children }: { codigo: string; children: Re
 
   if (cargando) return <EstadoCarga texto="Cargando sesión…" />
   if (!junta) return <Navigate to="/seleccionar-junta" replace />
-  if (!puede(junta.permisos, codigo)) return <Navigate to="/" replace />
+  if (!puede(junta.permisos, codigo)) return <Navigate to="/inicio" replace />
   return <>{children}</>
 }

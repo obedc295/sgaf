@@ -104,7 +104,7 @@ export function CambiarPasswordPage() {
 
   if (!sesion) return <Navigate to="/login" replace />
   if (cargando && !cambioPasswordPendiente) return <EstadoCarga texto="Cargando sesión…" />
-  if (!cambioPasswordPendiente) return <Navigate to="/" replace />
+  if (!cambioPasswordPendiente) return <Navigate to="/inicio" replace />
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-slate-100 px-4">
