@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
+from .cobros import MesAnio
 from .personas import PersonaSalida
 
 # ---------------------------------------------------------- listado de mora
@@ -93,6 +94,7 @@ class ResumenEstadoCuenta(BaseModel):
     adeudado_total: Decimal
     meses_vencidos: int
     generado_hasta: str | None
+    ultimo_mes_pagado: MesAnio | None
 
 
 class ResumenAbonados(BaseModel):

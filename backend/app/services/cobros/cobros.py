@@ -26,6 +26,7 @@ from app.schemas.cobros import (
     CobroPreviewSalida,
     CobroResultadoSalida,
     IngresoSalida,
+    MesAnio,
     PagoConexionEntrada,
     PeriodoMonto,
     ReciboSalida,
@@ -58,6 +59,7 @@ def vista_cobro(db: Session, junta_id: int, id_pegue: int) -> CobroConexionSalid
         if titular is not None
         else None
     )
+    ultimo = mensualidades.ultimo_mes_pagado(db, junta_id, id_pegue)
     return CobroConexionSalida(
         id_pegue=pegue.id_pegue,
         estado=padron.nombre_estado(db, pegue.id_estado_pegue),
@@ -70,6 +72,7 @@ def vista_cobro(db: Session, junta_id: int, id_pegue: int) -> CobroConexionSalid
         tarifa=tarifa,
         pendientes=[mensualidades.a_salida(m) for m in pendientes],
         total_pendiente=sum((m.monto for m in pendientes), Decimal("0")),
+        ultimo_mes_pagado=MesAnio(anio=ultimo[0], mes=ultimo[1]) if ultimo else None,
     )
 
 

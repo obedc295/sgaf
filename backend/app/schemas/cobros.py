@@ -48,6 +48,13 @@ class PeriodoMonto(BaseModel):
     monto: Decimal
 
 
+class MesAnio(BaseModel):
+    """Período año/mes sin monto."""
+
+    anio: int
+    mes: int
+
+
 class GeneracionPreviewSalida(BaseModel):
     """Cuántas mensualidades se crearían y por cuánto (antes de confirmar)."""
 
@@ -96,6 +103,7 @@ class CobroConexionSalida(BaseModel):
     tarifa: TarifaSalida | None
     pendientes: list[MensualidadPendiente]
     total_pendiente: Decimal
+    ultimo_mes_pagado: MesAnio | None
 
 
 class CobroEntrada(BaseModel):

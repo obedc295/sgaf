@@ -72,6 +72,7 @@ export interface ResumenEstadoCuenta {
   adeudado_total: string
   meses_vencidos: number
   generado_hasta: string | null
+  ultimo_mes_pagado: { anio: number; mes: number } | null
 }
 
 export interface EstadoCuenta {

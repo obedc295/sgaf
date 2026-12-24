@@ -5,7 +5,7 @@ import { EtiquetaCorte } from '../../abonados/componentes/Etiquetas'
 import { EtiquetaMora } from '../componentes/EtiquetaMora'
 import { useBusquedaConexionesEstado, useEstadoCuenta } from '../hooks'
 import type { MesEstadoCuenta } from '../tipos'
-import { formatoMonto, nombreMes } from '../../cobros/utilidades'
+import { formatoMonto, formatoPeriodo, nombreMes } from '../../cobros/utilidades'
 import {
   CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
@@ -167,7 +167,7 @@ export function EstadoCuentaPage() {
         )}
       </section>
 
-      <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Pagado en {data.anio}</dt>
           <dd className={`mt-1 text-lg font-semibold text-slate-900 ${CLASE_MONTO}`}>
@@ -190,6 +190,14 @@ export function EstadoCuentaPage() {
           <dt className="text-teal-700">Saldo de conexión</dt>
           <dd className={`mt-1 text-lg font-semibold text-teal-900 ${CLASE_MONTO}`}>
             {formatoMonto(data.saldo_conexion)}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <dt className="text-slate-500">Último mes pagado</dt>
+          <dd className="mt-1 font-semibold text-slate-900">
+            {resumen.ultimo_mes_pagado
+              ? formatoPeriodo(resumen.ultimo_mes_pagado.anio, resumen.ultimo_mes_pagado.mes)
+              : 'Sin pagos'}
           </dd>
         </div>
       </dl>

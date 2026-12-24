@@ -375,6 +375,7 @@ def test_estado_de_cuenta_muestra_cuadricula_titulares_y_saldo(
     # Tres mensualidades sin pagar en total (incluye las de otro año).
     assert Decimal(str(resumen["adeudado_total"])) == Decimal("390")
     assert resumen["meses_vencidos"] == 2
+    assert resumen["ultimo_mes_pagado"] == {"anio": pagado[0], "mes": pagado[1]}
 
     assert len(ec["titulares"]) == 2
     vigentes = [t for t in ec["titulares"] if t["vigente"]]
@@ -455,6 +456,8 @@ def test_anulacion_de_ingreso_devuelve_las_mensualidades(
     assert Decimal(str(ec["resumen"]["pagado_en_anio"])) == Decimal("0")
     assert Decimal(str(ec["resumen"]["adeudado_total"])) == Decimal("130")
     assert ec["resumen"]["meses_vencidos"] == 1
+    # La anulación libera el pago: no queda último mes pagado.
+    assert ec["resumen"]["ultimo_mes_pagado"] is None
 
     # Segunda anulación: 409 (ya anulado).
     repetido = cliente.post(

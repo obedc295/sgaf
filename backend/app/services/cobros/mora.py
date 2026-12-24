@@ -36,6 +36,7 @@ from app.models import (
     TareaConexion,
     Titularidad,
 )
+from app.schemas.cobros import MesAnio
 from app.schemas.mora import (
     CorteEstadoCuenta,
     EstadoCuentaSalida,
@@ -337,6 +338,7 @@ def estado_cuenta(db: Session, junta_id: int, id_pegue: int, anio: int) -> Estad
     ]
 
     titular_vigente = next((t for t in titulares if t.vigente), None)
+    ultimo = mensualidades.ultimo_mes_pagado(db, junta_id, id_pegue)
     return EstadoCuentaSalida(
         id_pegue=pegue.id_pegue,
         clave=padron.clave(titular_vigente.persona.id_persona) if titular_vigente else None,
@@ -357,6 +359,7 @@ def estado_cuenta(db: Session, junta_id: int, id_pegue: int, anio: int) -> Estad
             adeudado_total=adeudado_total,
             meses_vencidos=meses_vencidos,
             generado_hasta=_generado_hasta(db, junta_id, id_pegue),
+            ultimo_mes_pagado=MesAnio(anio=ultimo[0], mes=ultimo[1]) if ultimo else None,
         ),
         umbral_meses=umbral,
     )

@@ -201,7 +201,7 @@ export function CobroPage() {
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Titular</dt>
           <dd className="mt-1 font-semibold text-slate-900">{data.titular?.nombre_completo ?? 'Sin titular'}</dd>
@@ -222,6 +222,14 @@ export function CobroPage() {
           <dt className="text-slate-500">Saldo de conexión</dt>
           <dd className={`mt-1 font-semibold text-slate-900 ${CLASE_MONTO}`}>
             {formatoMonto(data.saldo_conexion)}
+          </dd>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <dt className="text-slate-500">Último mes pagado</dt>
+          <dd className="mt-1 font-semibold text-slate-900">
+            {data.ultimo_mes_pagado
+              ? formatoPeriodo(data.ultimo_mes_pagado.anio, data.ultimo_mes_pagado.mes)
+              : 'Sin pagos'}
           </dd>
         </div>
       </dl>

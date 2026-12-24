@@ -95,6 +95,7 @@ function estadoCuenta(anio: number): EstadoCuenta {
       adeudado_total: '390.00',
       meses_vencidos: 2,
       generado_hasta: 'diciembre de 2026',
+      ultimo_mes_pagado: { anio: 2026, mes: 10 },
     },
     umbral_meses: 2,
   }
@@ -276,6 +277,9 @@ describe('EstadoCuentaPage (CU-04 flujo 1a)', () => {
     expect(screen.getAllByText('Pendiente')).toHaveLength(2)
     expect(screen.getAllByText('Sin generar')).toHaveLength(9)
     expect(screen.getByText(/diciembre de 2026/)).toBeInTheDocument()
+    // Último mes pagado distinto del "generado hasta".
+    expect(screen.getByText('Último mes pagado')).toBeInTheDocument()
+    expect(screen.getByText('octubre de 2026')).toBeInTheDocument()
   })
 
   it('cambia de año y vuelve a consultar al servidor', async () => {

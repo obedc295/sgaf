@@ -149,6 +149,7 @@ def test_generar_cobrar_y_recibo_con_pdf(
     )
     assert pendientes.status_code == 200, pendientes.text
     vista = pendientes.json()
+    assert vista["ultimo_mes_pagado"] is None
     periodo = next(p for p in vista["pendientes"] if p["anio"] == ANIO and p["mes"] == MES)
     assert Decimal(str(periodo["monto"])) == Decimal("130")
 
@@ -177,6 +178,8 @@ def test_generar_cobrar_y_recibo_con_pdf(
         "/api/v1/cobros/pendientes", params={"id_pegue": id_pegue}, headers=headers
     ).json()
     assert all(not (p["anio"] == ANIO and p["mes"] == MES) for p in vista2["pendientes"])
+    # Último mes pagado: el adelantado (MES + 1) queda ligado al ingreso.
+    assert vista2["ultimo_mes_pagado"] == {"anio": ANIO, "mes": MES + 1}
 
     # Recibo: detalle, búsqueda y descarga del PDF (RF-07, RF-17).
     id_recibo = resultado["recibo"]["id_recibo"]

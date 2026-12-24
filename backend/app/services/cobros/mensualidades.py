@@ -65,6 +65,25 @@ def a_periodo(m: Mensualidad) -> PeriodoMonto:
     return PeriodoMonto(anio=m.anio, mes=m.mes, monto=m.monto)
 
 
+def ultimo_mes_pagado(db: Session, junta_id: int, id_pegue: int) -> tuple[int, int] | None:
+    """Último período con la mensualidad ligada a un ingreso vigente.
+
+    La anulación de un ingreso libera `id_ingreso`, por lo que un pago
+    anulado deja de contar como pagado.
+    """
+    fila = db.execute(
+        select(Mensualidad.anio, Mensualidad.mes)
+        .where(
+            Mensualidad.junta_id == junta_id,
+            Mensualidad.id_pegue == id_pegue,
+            Mensualidad.id_ingreso.is_not(None),
+        )
+        .order_by(Mensualidad.anio.desc(), Mensualidad.mes.desc())
+        .limit(1)
+    ).first()
+    return (fila.anio, fila.mes) if fila is not None else None
+
+
 def _candidatas(db: Session, junta_id: int, anio: int, mes: int) -> list[Pegue]:
     """Conexiones activas sin mensualidad en el período (CU-03 2a)."""
     subq = select(Mensualidad.id_pegue).where(

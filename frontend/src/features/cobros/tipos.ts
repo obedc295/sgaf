@@ -37,6 +37,7 @@ export interface CobroConexionVista {
   tarifa: Tarifa | null
   pendientes: MensualidadPendiente[]
   total_pendiente: string
+  ultimo_mes_pagado: { anio: number; mes: number } | null
 }
 
 export interface CobroPreview {

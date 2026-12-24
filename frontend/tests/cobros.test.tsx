@@ -48,6 +48,7 @@ const vistaCobro: CobroConexionVista = {
     { id_mensualidad: 12, anio: 2026, mes: 11, monto: '130.00' },
   ],
   total_pendiente: '260.00',
+  ultimo_mes_pagado: { anio: 2026, mes: 9 },
 }
 
 const preview = {
@@ -226,6 +227,9 @@ describe('CobroPage (pantalla de cobro)', () => {
     expect(screen.getByText('octubre de 2026')).toBeInTheDocument()
     expect(screen.getByText('noviembre de 2026')).toBeInTheDocument()
     expect(screen.getByText(/Tarifa inicial/)).toBeInTheDocument()
+    // Último mes pagado (fuera de los pendientes).
+    expect(screen.getByText('Último mes pagado')).toBeInTheDocument()
+    expect(screen.getByText('septiembre de 2026')).toBeInTheDocument()
     // Sin selección no se puede calcular.
     expect(screen.getByRole('button', { name: 'Calcular total' })).toBeDisabled()
   })
