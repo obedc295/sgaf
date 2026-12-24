@@ -152,6 +152,11 @@ export function CobroPage() {
     await alCobrar(datos)
   }
 
+  const haySaldoConexion = Number(data.saldo_conexion) > 0
+  // Con corte abierto se puede cobrar la reconexión aunque no haya saldo de
+  // conexión pendiente (el concepto «Reconexión» es un ingreso libre).
+  const puedeCobrarConexion = haySaldoConexion || data.cortada
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -176,18 +181,20 @@ export function CobroPage() {
           <button
             type="button"
             onClick={() => setAccion('conexion')}
-            disabled={Number(data.saldo_conexion) <= 0}
+            disabled={!puedeCobrarConexion}
             className={CLASE_BOTON_SECUNDARIO}
-            title={Number(data.saldo_conexion) <= 0 ? 'Sin saldo pendiente de conexión' : undefined}
+            title={
+              !puedeCobrarConexion ? 'Sin saldo pendiente de conexión y sin corte abierto' : undefined
+            }
           >
             Cobrar conexión/reconexión
           </button>
           <button
             type="button"
             onClick={() => setAccion('tarea')}
-            disabled={Number(data.saldo_conexion) <= 0}
+            disabled={!haySaldoConexion}
             className={CLASE_BOTON_SECUNDARIO}
-            title={Number(data.saldo_conexion) <= 0 ? 'Sin saldo pendiente de conexión' : undefined}
+            title={haySaldoConexion ? undefined : 'Sin saldo pendiente de conexión'}
           >
             Registrar tarea en especie
           </button>
@@ -235,7 +242,8 @@ export function CobroPage() {
 
       {data.cortada && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          La conexión está cortada: se advierte, pero el cobro está permitido.
+          La conexión está cortada. Para cobrar la reconexión use «Cobrar conexión/reconexión»:
+          con el concepto «Reconexión» el monto es libre (no toca el saldo de conexión).
         </p>
       )}
 

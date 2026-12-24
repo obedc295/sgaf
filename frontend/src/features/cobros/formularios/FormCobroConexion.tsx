@@ -93,7 +93,7 @@ export function FormCobroConexion({
             type="number"
             step="0.01"
             min="0.01"
-            placeholder={`Máximo ${formatoMonto(saldo)}`}
+            placeholder={`Saldo ${formatoMonto(saldo)}`}
             aria-invalid={!!errors.monto}
             className={CLASE_INPUT}
             {...register('monto')}
@@ -143,8 +143,9 @@ export function FormCobroConexion({
       </div>
 
       <p className="text-xs text-slate-500">
-        Saldo pendiente de conexión: <strong>{formatoMonto(saldo)}</strong>. El servidor rechaza
-        montos mayores al saldo.
+        Saldo pendiente de conexión: <strong>{formatoMonto(saldo)}</strong>. Con el concepto
+        «Conexión (pago en efectivo)» el monto no puede superar el saldo; con «Reconexión» u otro
+        concepto de ingreso el monto es libre.
       </p>
 
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

@@ -164,6 +164,18 @@ function montarRuta(ruta: string, elementos: ReactNode, vista: CobroConexionVist
           ),
         )
       }
+      if (url.includes('/api/v1/conceptos')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              { id_concepto: 1, nombre: 'Tarifa mensual' },
+              { id_concepto: 2, nombre: 'Conexión (pago en efectivo)' },
+              { id_concepto: 3, nombre: 'Reconexión' },
+            ]),
+            { status: 200 },
+          ),
+        )
+      }
       return Promise.resolve(new Response(JSON.stringify({}), { status: 404 }))
     }),
   )
@@ -216,6 +228,29 @@ describe('CobroPage (pantalla de cobro)', () => {
     expect(screen.getByText(/Tarifa inicial/)).toBeInTheDocument()
     // Sin selección no se puede calcular.
     expect(screen.getByRole('button', { name: 'Calcular total' })).toBeDisabled()
+  })
+
+  it('sin saldo de conexión y sin corte, los botones de conexión y tarea quedan deshabilitados', async () => {
+    montarRuta('/cobros/10', <CobroPage />)
+    expect(await screen.findByText('Sector Centro')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cobrar conexión/reconexión' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Registrar tarea en especie' })).toBeDisabled()
+  })
+
+  it('con corte abierto habilita el cobro de reconexión (la tarea en especie sigue deshabilitada)', async () => {
+    const user = userEvent.setup()
+    montarRuta('/cobros/10', <CobroPage />, { ...vistaCobro, cortada: true })
+    expect(await screen.findByText('Sector Centro')).toBeInTheDocument()
+
+    expect(screen.getByRole('button', { name: 'Cobrar conexión/reconexión' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Registrar tarea en especie' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Cobrar conexión/reconexión' }))
+    expect(await screen.findByText('Cobrar conexión o reconexión')).toBeInTheDocument()
+    expect(screen.getByLabelText('Concepto *')).toBeInTheDocument()
+    expect(
+      screen.getByText(/con «Reconexión» u otro concepto de ingreso el monto es libre/),
+    ).toBeInTheDocument()
   })
 
   it('calcula el total en el servidor y confirma el cobro', async () => {
