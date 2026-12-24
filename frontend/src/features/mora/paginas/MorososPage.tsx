@@ -4,7 +4,7 @@ import { useLugares } from '../../abonados/hooks'
 import { EstadoCarga, EstadoError, EstadoVacio } from '../../comun/estados'
 import { AlertaError } from '../../abonados/componentes/AlertaError'
 import { EtiquetaMora } from '../componentes/EtiquetaMora'
-import { useMorosos } from '../hooks'
+import { useBusquedaConexionesEstado, useMorosos } from '../hooks'
 import { formatoMonto } from '../../cobros/utilidades'
 import { useAuth } from '../../auth/AuthContext'
 import { puede } from '../../../lib/permisos'
@@ -12,6 +12,7 @@ import { ErrorApi } from '../../../lib/api'
 import { descargarMorososCsv } from '../../informes/api'
 import {
   CLASE_BOTON_ACCION_TARJETA,
+  CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
   CLASE_INPUT,
   CLASE_MONTO,
@@ -38,9 +39,12 @@ export function MorososPage() {
   const [idLugar, setIdLugar] = useState('')
   const [minMeses, setMinMeses] = useState('')
   const [pagina, setPagina] = useState(1)
+  const [busqueda, setBusqueda] = useState('')
+  const [q, setQ] = useState('')
   const [errorExportar, setErrorExportar] = useState<string | null>(null)
 
   const { data: lugares } = useLugares()
+  const conexiones = useBusquedaConexionesEstado(q)
 
   const filtros = useMemo(
     () => ({
@@ -75,6 +79,11 @@ export function MorososPage() {
     setIdLugar('')
     setMinMeses('')
     setPagina(1)
+  }
+
+  const alBuscar = (e: FormEvent) => {
+    e.preventDefault()
+    setQ(busqueda.trim())
   }
 
   const totalPaginas = Math.max(1, Math.ceil((data?.total ?? 0) / POR_PAGINA))
@@ -112,6 +121,65 @@ export function MorososPage() {
       </div>
 
       <AlertaError mensaje={errorExportar} />
+
+      <section className="rounded-xl border border-slate-200 bg-white p-4">
+        <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">
+          Buscar conexión
+        </h2>
+        <form onSubmit={alBuscar} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="min-w-0 flex-1 sm:min-w-56">
+            <label htmlFor="buscar-mora" className="mb-1 block text-sm font-medium text-slate-700">
+              Abonado, clave o identidad
+            </label>
+            <input
+              id="buscar-mora"
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Ej. María, 0801…, A-00001"
+              className={CLASE_INPUT}
+            />
+          </div>
+          <button type="submit" className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}>
+            Buscar
+          </button>
+        </form>
+        {q && (
+          <div className="mt-3">
+            {conexiones.isPending && <EstadoCarga texto="Buscando conexiones…" />}
+            {conexiones.isError && (
+              <p role="alert" className="text-sm text-red-700">
+                No se pudo buscar. Intente de nuevo.
+              </p>
+            )}
+            {conexiones.data && conexiones.data.items.length === 0 && (
+              <p className="text-sm text-slate-600">Ninguna conexión coincide con «{q}».</p>
+            )}
+            {conexiones.data && conexiones.data.items.length > 0 && (
+              <ul className="flex flex-col gap-1 text-sm">
+                {conexiones.data.items.map((c) => (
+                  <li key={c.id_pegue}>
+                    <Link
+                      to={`/mora/estado/${c.id_pegue}`}
+                      className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-left hover:bg-slate-50"
+                    >
+                      <span>
+                        <span className="font-medium text-slate-900">
+                          {c.titular?.nombre_completo ?? 'Sin titular'}
+                        </span>{' '}
+                        <span className="font-mono text-xs text-slate-500">
+                          {c.titular?.clave ?? `#${c.id_pegue}`}
+                        </span>
+                      </span>
+                      <span className="text-slate-600">{c.ubicacion ?? 'Sin lugar'}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
 
       <form
         onSubmit={(e) => e.preventDefault()}

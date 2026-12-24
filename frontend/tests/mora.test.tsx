@@ -9,6 +9,7 @@ import { EstadoCuentaPage } from '../src/features/mora/paginas/EstadoCuentaPage'
 import { CobrosPage } from '../src/features/cobros/paginas/CobrosPage'
 import { AuthProvider } from '../src/features/auth/AuthContext'
 import { guardarSesion } from '../src/lib/sesion'
+import type { ListadoConexiones } from '../src/features/abonados/tipos'
 import type { EstadoCuenta, MorosoListado } from '../src/features/mora/tipos'
 
 const sesion = {
@@ -132,6 +133,7 @@ interface Opciones {
   permisos?: string[]
   morosos?: MorosoListado
   estadoCuenta?: (anio: number) => EstadoCuenta
+  conexiones?: ListadoConexiones
 }
 
 /** Monta la ruta con sesión y fetch simulado por endpoint. */
@@ -168,7 +170,16 @@ function montar(ruta: string, elementos: ReactNode, opciones: Opciones = {}) {
       }
       if (url.includes('/api/v1/estado-cuenta/conexiones')) {
         return Promise.resolve(
-          new Response(JSON.stringify({ items: [], total: 0, totales: {} }), { status: 200 }),
+          new Response(
+            JSON.stringify(
+              opciones.conexiones ?? {
+                items: [],
+                total: 0,
+                totales: { conexiones: 0, activas: 0, cortadas: 0, sin_personas: 0 },
+              },
+            ),
+            { status: 200 },
+          ),
         )
       }
       if (url.includes('/api/v1/estado-cuenta')) {
@@ -259,6 +270,45 @@ describe('MorososPage (CU-04 pasos 3–5)', () => {
 
     expect(await screen.findByText('Sin conexiones con deuda')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Estado de cuenta' })).not.toBeInTheDocument()
+  })
+
+  it('busca una conexión y ofrece abrir su estado de cuenta', async () => {
+    const user = userEvent.setup()
+    const { llamadas } = montar('/mora', <MorososPage />, {
+      conexiones: {
+        items: [
+          {
+            id_pegue: 10,
+            estado: 'MOROSO',
+            cortada: false,
+            ubicacion: 'Sector Centro',
+            num_personas: 3,
+            costo_conexion: '1500.00',
+            fecha_instalacion: '2026-01-15',
+            titular: persona,
+          },
+        ],
+        total: 1,
+        totales: { conexiones: 1, activas: 1, cortadas: 0, sin_personas: 0 },
+      },
+    })
+
+    expect(await screen.findByText(/Moroso desde 2 meses vencidos/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Abonado, clave o identidad'), 'María')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    const resultado = await screen.findByRole('link', { name: /María López/ })
+    expect(resultado).toHaveAttribute('href', '/mora/estado/10')
+
+    await waitFor(() => {
+      expect(
+        llamadas.some(
+          (l) =>
+            l.url.includes('/api/v1/estado-cuenta/conexiones') &&
+            decodeURIComponent(l.url).includes('q=María'),
+        ),
+      ).toBe(true)
+    })
   })
 })
 
