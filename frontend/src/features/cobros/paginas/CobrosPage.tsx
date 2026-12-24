@@ -268,7 +268,7 @@ export function CobrosPage() {
             Crea el cargo de cada conexión activa con la tarifa vigente de ese momento (el monto
             queda congelado). Las conexiones sin número de personas solo se omiten cuando la tarifa
             cobra por persona; con cargo fijo se generan con el cargo base. No se generan meses
-            futuros.
+            futuros ni meses anteriores a la fecha de instalación de cada conexión.
           </p>
           <FormGenerar />
         </section>

@@ -79,7 +79,13 @@ def _sesion(
     return headers
 
 
-def _alta(cliente: TestClient, headers: dict[str, str], *, id_lugar: int) -> dict:
+def _alta(
+    cliente: TestClient,
+    headers: dict[str, str],
+    *,
+    id_lugar: int,
+    fecha_instalacion: str | None = "2026-01-15",
+) -> dict:
     """Alta de abonado con conexión de costo L 1500 y 3 personas."""
     cuerpo = {
         "nombre_completo": f"Abonado {_sufijo()}",
@@ -87,7 +93,7 @@ def _alta(cliente: TestClient, headers: dict[str, str], *, id_lugar: int) -> dic
         "num_personas": 3,
         "id_lugar": id_lugar,
         "costo_conexion": "1500.00",
-        "fecha_instalacion": "2026-01-15",
+        "fecha_instalacion": fecha_instalacion,
     }
     respuesta = cliente.post("/api/v1/abonados", json=cuerpo, headers=headers)
     assert respuesta.status_code == 201, respuesta.text
@@ -604,3 +610,80 @@ def test_generar_rechaza_fecha_invalida_o_futura(
     )
     assert resp_futura.status_code == 400
     assert "futuro" in resp_futura.json()["detail"].lower()
+
+
+def test_generar_omite_meses_anteriores_a_la_fecha_de_la_conexion(
+    cliente: TestClient, engine: Engine, ids_junta_a: dict[str, int]
+) -> None:
+    """No se crean mensualidades anteriores a la fecha de instalación; el mes de alta sí."""
+    headers = _sesion(cliente, engine, ids_junta_a)
+    _crear_tarifa(cliente, headers)
+    id_pegue = _id_pegue(_alta(cliente, headers, id_lugar=ids_junta_a["id_lugar"]))
+
+    # Antes de la fecha de instalación (2026-01-15): nada que crear.
+    preview = cliente.post(
+        "/api/v1/mensualidades/generar/preview",
+        json={"anio": 2025, "mes": 12},
+        headers=headers,
+    )
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["a_crear"] == 0
+    assert preview.json()["anteriores_al_alta"] >= 1
+
+    alta = cliente.post(
+        "/api/v1/mensualidades/generar",
+        json={"anio": 2025, "mes": 12},
+        headers=headers,
+    )
+    assert alta.status_code == 201, alta.text
+    assert alta.json()["creadas"] == 0
+    assert alta.json()["anteriores_al_alta"] == preview.json()["anteriores_al_alta"]
+    pendientes = cliente.get(
+        "/api/v1/cobros/pendientes", params={"id_pegue": id_pegue}, headers=headers
+    ).json()["pendientes"]
+    assert not any(p["anio"] == 2025 and p["mes"] == 12 for p in pendientes)
+
+    # El mes de alta (enero 2026) sí genera la mensualidad de la conexión.
+    cliente.post("/api/v1/mensualidades/generar", json={"anio": 2026, "mes": 1}, headers=headers)
+    pendientes = cliente.get(
+        "/api/v1/cobros/pendientes", params={"id_pegue": id_pegue}, headers=headers
+    ).json()["pendientes"]
+    assert any(p["anio"] == 2026 and p["mes"] == 1 for p in pendientes)
+
+
+def test_generar_sin_fecha_instalacion_usa_fecha_de_alta_del_sistema(
+    cliente: TestClient, engine: Engine, ids_junta_a: dict[str, int]
+) -> None:
+    """Sin fecha_instalacion el límite es creado_en: solo el mes en curso se genera."""
+    headers = _sesion(cliente, engine, ids_junta_a)
+    _crear_tarifa(cliente, headers)
+    id_pegue = _id_pegue(
+        _alta(cliente, headers, id_lugar=ids_junta_a["id_lugar"], fecha_instalacion=None)
+    )
+
+    hoy = date.today()
+    anio_ant, mes_ant = (hoy.year - 1, 12) if hoy.month == 1 else (hoy.year, hoy.month - 1)
+
+    # Mes anterior al alta en el sistema: excluido.
+    alta = cliente.post(
+        "/api/v1/mensualidades/generar",
+        json={"anio": anio_ant, "mes": mes_ant},
+        headers=headers,
+    )
+    assert alta.status_code == 201, alta.text
+    assert alta.json()["anteriores_al_alta"] >= 1
+    pendientes = cliente.get(
+        "/api/v1/cobros/pendientes", params={"id_pegue": id_pegue}, headers=headers
+    ).json()["pendientes"]
+    assert not any(p["anio"] == anio_ant and p["mes"] == mes_ant for p in pendientes)
+
+    # Mes de creación del registro (hoy): sí se genera.
+    cliente.post(
+        "/api/v1/mensualidades/generar",
+        json={"anio": hoy.year, "mes": hoy.month},
+        headers=headers,
+    )
+    pendientes = cliente.get(
+        "/api/v1/cobros/pendientes", params={"id_pegue": id_pegue}, headers=headers
+    ).json()["pendientes"]
+    assert any(p["anio"] == hoy.year and p["mes"] == hoy.month for p in pendientes)

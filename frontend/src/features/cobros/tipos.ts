@@ -110,6 +110,7 @@ export interface GeneracionPreview {
   a_crear: number
   ya_existentes: number
   sin_personas: number
+  anteriores_al_alta: number
   total: string
   monto_minimo: string | null
   monto_maximo: string | null
@@ -121,6 +122,7 @@ export interface GeneracionResultado {
   creadas: number
   ya_existentes: number
   sin_personas: number
+  anteriores_al_alta: number
   total: string
 }
 

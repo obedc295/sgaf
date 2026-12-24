@@ -100,26 +100,50 @@ def _existentes(db: Session, junta_id: int, anio: int, mes: int) -> int:
     )
 
 
+def fecha_alta(pegue: Pegue) -> date:
+    """Fecha desde la que se pueden generar mensualidades de la conexión.
+
+    Usa `fecha_instalacion` si está registrada (permite facturar desde la
+    instalación real, por ejemplo en importaciones del padrón); si no, la
+    fecha de alta del registro (`creado_en`). La mensualidad del mes de alta
+    sí se permite: solo se excluyen períodos anteriores.
+    """
+    return pegue.fecha_instalacion or pegue.creado_en.date()
+
+
 def _plan(
     db: Session, junta_id: int, anio: int, mes: int, dia: int
-) -> tuple[list[tuple[Pegue, Decimal]], int, int]:
-    """Devuelve (plan con monto, existentes, sin_personas) para preview y alta."""
+) -> tuple[list[tuple[Pegue, Decimal]], int, int, int]:
+    """Devuelve (plan con monto, existentes, sin_personas, anteriores_al_alta).
+
+    No se generan mensualidades de períodos anteriores a la fecha de la
+    conexión (`fecha_alta`); las excluidas se cuentan para avisar en el
+    preview y en el resultado.
+    """
     candidatas = _candidatas(db, junta_id, anio, mes)
-    if not candidatas:
-        return [], _existentes(db, junta_id, anio, mes), 0
+    validas: list[Pegue] = []
+    anteriores_al_alta = 0
+    for pegue in candidatas:
+        alta = fecha_alta(pegue)
+        if (anio, mes) >= (alta.year, alta.month):
+            validas.append(pegue)
+        else:
+            anteriores_al_alta += 1
+    if not validas:
+        return [], _existentes(db, junta_id, anio, mes), 0, anteriores_al_alta
 
     tarifa = tarifas.tarifa_vigente(db, junta_id, date(anio, mes, dia))
     plan: list[tuple[Pegue, Decimal]] = []
     cobra_por_persona = tarifa.valor_x_persona > 0
     sin_personas = 0
-    for pegue in candidatas:
+    for pegue in validas:
         if pegue.num_personas is None:
             sin_personas += 1
             if cobra_por_persona:
                 continue
         num_personas = pegue.num_personas or 0
         plan.append((pegue, monto_de(tarifa, num_personas)))
-    return plan, _existentes(db, junta_id, anio, mes), sin_personas
+    return plan, _existentes(db, junta_id, anio, mes), sin_personas, anteriores_al_alta
 
 
 def preview_generar(
@@ -127,7 +151,7 @@ def preview_generar(
 ) -> GeneracionPreviewSalida:
     comunes.validar_periodo(anio, mes, dia)
     comunes.mes_abierto(db, junta_id, date(anio, mes, 1))
-    plan, existentes, sin_personas = _plan(db, junta_id, anio, mes, dia)
+    plan, existentes, sin_personas, anteriores_al_alta = _plan(db, junta_id, anio, mes, dia)
     montos = [m for _, m in plan]
     return GeneracionPreviewSalida(
         anio=anio,
@@ -135,6 +159,7 @@ def preview_generar(
         a_crear=len(plan),
         ya_existentes=existentes,
         sin_personas=sin_personas,
+        anteriores_al_alta=anteriores_al_alta,
         total=sum(montos, Decimal("0")),
         monto_minimo=min(montos) if montos else None,
         monto_maximo=max(montos) if montos else None,
@@ -147,7 +172,7 @@ def generar(
     """Crea las mensualidades pendientes del período en una transacción."""
     comunes.validar_periodo(anio, mes, dia)
     comunes.mes_abierto(db, junta_id, date(anio, mes, 1))
-    plan, existentes, sin_personas = _plan(db, junta_id, anio, mes, dia)
+    plan, existentes, sin_personas, anteriores_al_alta = _plan(db, junta_id, anio, mes, dia)
 
     creadas = 0
     total = Decimal("0")
@@ -192,6 +217,7 @@ def generar(
         creadas=creadas,
         ya_existentes=existentes,
         sin_personas=sin_personas,
+        anteriores_al_alta=anteriores_al_alta,
         total=total,
     )
 

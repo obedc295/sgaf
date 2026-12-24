@@ -56,6 +56,7 @@ class GeneracionPreviewSalida(BaseModel):
     a_crear: int
     ya_existentes: int
     sin_personas: int
+    anteriores_al_alta: int
     total: Decimal
     monto_minimo: Decimal | None
     monto_maximo: Decimal | None
@@ -67,6 +68,7 @@ class GeneracionSalida(BaseModel):
     creadas: int
     ya_existentes: int
     sin_personas: int
+    anteriores_al_alta: int
     total: Decimal
 
 

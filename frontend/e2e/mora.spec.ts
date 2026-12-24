@@ -21,6 +21,12 @@ async function crearAbonado(page: Page, nombre: string, lugar: string) {
   await alta.getByLabel('Lugar de la conexión').selectOption('__nuevo__')
   await alta.getByLabel(/Ubicación del lugar nuevo/).fill(lugar)
   await alta.getByLabel('Personas').fill('4')
+  // Instalación 4 meses atrás: la generación no acepta meses anteriores a la
+  // fecha de la conexión, y la prueba necesita períodos vencidos.
+  const instalacion = periodoAnterior(4)
+  await alta
+    .getByLabel('Fecha de instalación')
+    .fill(`${instalacion.anio}-${instalacion.mes.padStart(2, '0')}-15`)
   await alta.getByRole('button', { name: 'Registrar abonado' }).click()
   await expect(alta).toHaveCount(0)
 }

@@ -8,7 +8,7 @@ import {
   type DatosGeneracion,
 } from '../esquemas'
 import { useGenerarMensualidades, usePreviewGenerar } from '../hooks'
-import type { GeneracionPreview } from '../tipos'
+import type { GeneracionPreview, GeneracionResultado } from '../tipos'
 import { formatoMonto } from '../utilidades'
 import { AlertaError } from '../../abonados/componentes/AlertaError'
 import {
@@ -33,7 +33,7 @@ export function FormGenerar({ onExito }: { onExito?: () => void }) {
   const preview = usePreviewGenerar()
   const generar = useGenerarMensualidades()
   const [errorServidor, setErrorServidor] = useState<string | null>(null)
-  const [resultado, setResultado] = useState<{ creadas: number; total: string } | null>(null)
+  const [resultado, setResultado] = useState<GeneracionResultado | null>(null)
 
   const {
     register,
@@ -72,7 +72,7 @@ export function FormGenerar({ onExito }: { onExito?: () => void }) {
     setErrorServidor(null)
     try {
       const r = await generar.mutateAsync(aPayloadGeneracion(datos))
-      setResultado({ creadas: r.creadas, total: r.total })
+      setResultado(r)
       onExito?.()
     } catch (e) {
       setErrorServidor(e instanceof ErrorApi ? e.message : 'No se pudieron generar las mensualidades.')
@@ -184,6 +184,9 @@ export function FormGenerar({ onExito }: { onExito?: () => void }) {
             Se crearían <strong>{datos.a_crear}</strong> mensualidades por{' '}
             <strong>{formatoMonto(datos.total)}</strong>
             {datos.ya_existentes > 0 && <> · {datos.ya_existentes} ya existen en el período</>}
+            {datos.anteriores_al_alta > 0 && (
+              <> · {datos.anteriores_al_alta} omitidas: su período es anterior a la fecha de la conexión</>
+            )}
             {datos.sin_personas > 0 && (
               <> · {datos.sin_personas} conexiones sin número de personas (solo se omiten si la tarifa cobra por persona)</>
             )}
@@ -198,8 +201,10 @@ export function FormGenerar({ onExito }: { onExito?: () => void }) {
             className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
           >
             {resultado.creadas === 0
-              ? 'No había mensualidades nuevas que crear en este período.'
-              : `Se crearon ${resultado.creadas} mensualidades por ${formatoMonto(resultado.total)}.`}
+              ? resultado.anteriores_al_alta > 0
+                ? 'No se crearon mensualidades: todos los períodos de las conexiones son anteriores a su fecha de instalación.'
+                : 'No había mensualidades nuevas que crear en este período.'
+              : `Se crearon ${resultado.creadas} mensualidades por ${formatoMonto(resultado.total)}.${resultado.anteriores_al_alta > 0 ? ` Se omitieron ${resultado.anteriores_al_alta} conexiones cuyo período es anterior a su fecha de instalación.` : ''}`}
           </output>
         )
       }
