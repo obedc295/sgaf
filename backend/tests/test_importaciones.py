@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, timedelta
 from uuid import uuid4
 
 import httpx
@@ -225,3 +225,42 @@ def test_importar_requiere_confirmacion_inserta_lo_valido_y_no_es_idempotente(
     assert repetida["duplicadas"] == 2
     assert repetida["con_error"] == 1
     assert _personas(engine, ids["junta_id"]) == 2
+
+
+def test_fecha_futura_cercana_hasta_31_dias_en_vista_previa_e_importacion(
+    cliente: TestClient, engine: Engine
+) -> None:
+    """D-085: admite fechas hasta 31 días en el futuro; más allá, error."""
+    ids = _junta_importacion(engine)
+    headers = _sesion(cliente, engine, ids)
+    hoy = date.today()
+    cerca = (hoy + timedelta(days=31)).isoformat()
+    lejana = (hoy + timedelta(days=32)).isoformat()
+    contenido = (
+        "Nombre,Identidad,Sector,Personas,Fecha\n"
+        f"Futura Cercana,080911111,Sector Import,3,{cerca}\n"
+        f"Futura Lejana,080922222,Sector Import,3,{lejana}\n"
+    ).encode()
+
+    previa = cliente.post(
+        "/api/v1/importaciones/padron/vista-previa",
+        headers=headers,
+        data={"mapeo": json.dumps(MAPEO)},
+        files={"archivo": ("padron.csv", contenido, "text/csv")},
+    )
+    assert previa.status_code == 200, previa.text
+    filas = previa.json()["filas"]
+    assert [f["estado"] for f in filas] == ["lista", "error"]
+    assert any("31 días" in m for m in filas[1]["mensajes"])
+
+    # El servidor revalida igual en la carga definitiva (no confía en la vista previa).
+    importacion = cliente.post(
+        "/api/v1/importaciones/padron",
+        headers=headers,
+        data={"mapeo": json.dumps(MAPEO), "confirmar": "true"},
+        files={"archivo": ("padron.csv", contenido, "text/csv")},
+    )
+    assert importacion.status_code == 200, importacion.text
+    resultado = importacion.json()
+    assert resultado["insertadas"] == 1
+    assert resultado["con_error"] == 1

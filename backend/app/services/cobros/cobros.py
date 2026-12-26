@@ -236,6 +236,7 @@ def _registrar_ingreso_con_recibo(
         id_ingreso=ingreso.id_ingreso,
         numero=numero,
         fecha_emision=fecha,
+        codigo_verificacion=recibos.nuevo_codigo_verificacion(),
         creado_por=id_usuario,
     )
     db.add(recibo)

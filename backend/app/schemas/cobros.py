@@ -156,6 +156,23 @@ class CobroResultadoSalida(BaseModel):
     archivo_disponible: bool
 
 
+class VerificacionReciboSalida(BaseModel):
+    """Respuesta pública del QR (D-086): solo lo que va impreso en el papel.
+
+    Sin identidad, teléfono, ubicación ni saldo: el código aleatorio es la
+    credencial del enlace y el objetivo es comparar el recibo físico.
+    """
+
+    estado: Literal["VIGENTE", "ANULADO"]
+    numero: int
+    fecha_emision: date
+    monto: Decimal
+    concepto: str
+    mensualidades: list[PeriodoMonto]
+    nombre_pagador: str
+    nombre_titular: str | None
+
+
 class ReciboFila(BaseModel):
     id_recibo: int
     id_ingreso: int

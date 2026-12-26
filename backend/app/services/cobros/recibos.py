@@ -9,6 +9,8 @@ regenera sin tocar el registro financiero.
 from __future__ import annotations
 
 import logging
+import os
+import secrets
 from datetime import date
 
 from fastapi import HTTPException, status
@@ -23,11 +25,29 @@ from app.schemas.cobros import (
     ReciboFila,
     ReciboListadoSalida,
     ReciboSalida,
+    VerificacionReciboSalida,
 )
 from app.services.cobros import pdf
 from app.services.cobros.comunes import nombre_mes
 
 logger = logging.getLogger(__name__)
+
+# Dominio público para el QR de verificación (D-086). Sobrescribir con
+# SGAF_URL_PUBLICA cuando cambie el dominio; siempre sin barra final.
+URL_PUBLICA_DEFECTO = "https://sgaf-agua.duckdns.org"
+
+
+def nuevo_codigo_verificacion() -> str:
+    """Token aleatorio del QR anti-falsificación: 16 caracteres, ~96 bits."""
+    return secrets.token_urlsafe(12)
+
+
+def url_publica_verificacion(codigo: str | None) -> str | None:
+    """Enlace público de verificación del recibo (sin código, sin enlace)."""
+    if not codigo:
+        return None
+    base = os.environ.get("SGAF_URL_PUBLICA", "").strip() or URL_PUBLICA_DEFECTO
+    return f"{base.rstrip('/')}/verificar/{codigo}"
 
 
 def clave_archivo(junta_id: int, numero: int) -> str:
@@ -97,6 +117,40 @@ def a_salida(db: Session, recibo: Recibo) -> ReciboSalida:
 
 def ver_recibo(db: Session, junta_id: int, id_recibo: int) -> ReciboSalida:
     return a_salida(db, recibo_o_404(db, junta_id, id_recibo))
+
+
+def verificar_recibo(db: Session, codigo: str) -> VerificacionReciboSalida:
+    """Consulta pública por código (D-086), sin sesión ni permiso.
+
+    El código es un token aleatorio de 96 bits: funciona como credencial del
+    enlace (no se enumera) y por eso la búsqueda no filtra por junta. Devuelve
+    solo lo impreso en el recibo para comparar el papel; nunca identidad,
+    teléfono, ubicación ni saldo.
+    """
+    recibo = db.scalar(select(Recibo).where(Recibo.codigo_verificacion == codigo))
+    if recibo is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recibo no encontrado.")
+    ingreso = _ingreso(db, recibo)
+
+    nombre_titular: str | None = None
+    if ingreso.id_pegue is not None:
+        from app.services.padron import comunes as padron
+
+        titular = padron.titular_vigente(db, recibo.junta_id, ingreso.id_pegue)
+        if titular is not None:
+            persona = db.get(Persona, titular.id_persona)
+            nombre_titular = persona.nombre_completo if persona else None
+
+    return VerificacionReciboSalida(
+        estado="ANULADO" if ingreso.anulado_en is not None else "VIGENTE",
+        numero=recibo.numero,
+        fecha_emision=recibo.fecha_emision,
+        monto=ingreso.monto,
+        concepto=_nombre_concepto(db, ingreso.id_concepto),
+        mensualidades=mensualidades_del_ingreso(db, ingreso),
+        nombre_pagador=ingreso.nombre_pagador,
+        nombre_titular=nombre_titular,
+    )
 
 
 def _consulta_recibos(
@@ -187,12 +241,20 @@ def _datos_pdf(db: Session, recibo: Recibo) -> dict:
     assert junta is not None
     ubicacion: str | None = None
     conexion: str | None = None
+    clave_abonado: str | None = None
+    nombre_titular: str | None = None
     if ingreso.id_pegue is not None:
         from app.services.padron import comunes as padron
 
         pegue = padron.pegue_o_404(db, recibo.junta_id, ingreso.id_pegue)
         ubicacion = padron.ubicacion(db, pegue)
         conexion = f"#{pegue.id_pegue}"
+        titular = padron.titular_vigente(db, recibo.junta_id, pegue.id_pegue)
+        if titular is not None:
+            persona = db.get(Persona, titular.id_persona)
+            if persona is not None:
+                nombre_titular = persona.nombre_completo
+                clave_abonado = padron.clave(persona.id_persona)
 
     mensualidades = mensualidades_del_ingreso(db, ingreso)
     if mensualidades:
@@ -212,11 +274,15 @@ def _datos_pdf(db: Session, recibo: Recibo) -> dict:
         "numero": recibo.numero,
         "fecha": recibo.fecha_emision,
         "nombre_pagador": ingreso.nombre_pagador,
+        "nombre_titular": nombre_titular,
+        "clave_abonado": clave_abonado,
         "concepto": _nombre_concepto(db, ingreso.id_concepto),
         "detalle": detalle,
         "total": ingreso.monto,
         "lugar": ubicacion,
         "conexion": conexion,
+        "codigo_verificacion": recibo.codigo_verificacion,
+        "url_verificacion": url_publica_verificacion(recibo.codigo_verificacion),
     }
 
 

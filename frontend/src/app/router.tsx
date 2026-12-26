@@ -21,6 +21,7 @@ import { ContabilidadPage } from '../features/contabilidad/paginas/ContabilidadP
 import { InformesPage } from '../features/informes/paginas/InformesPage'
 import { DocumentosPage } from '../features/documentos/paginas/DocumentosPage'
 import { UsuariosPage } from '../features/usuarios/paginas/UsuariosPage'
+import { VerificacionPage } from '../features/verificacion/VerificacionPage'
 import { SECCIONES } from '../lib/permisos'
 
 // Abonados (06), cobros (07), mora (08), egresos/contabilidad (09),
@@ -48,6 +49,8 @@ export function Router() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/cambiar-password" element={<CambiarPasswordPage />} />
           <Route path="/seleccionar-junta" element={<SelectorJuntaPage />} />
+          {/* Verificación pública del QR del recibo (D-086): sin sesión. */}
+          <Route path="/verificar/:codigo" element={<VerificacionPage />} />
           <Route element={<ShellLayout />}>
             <Route path="/inicio" element={<InicioPage />} />
             <Route path="/perfil" element={<PerfilPage />} />

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import unicodedata
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
@@ -73,6 +73,10 @@ ALIASES: dict[str, tuple[str, ...]] = {
 }
 
 FECHAS_FORMATO = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y")
+
+# Ventana permitida para `fecha_instalacion` en el futuro (D-085): deja cargar
+# fechas próximas, p. ej. 2027-01-01, sin relajar las validaciones de cobros.
+LIMITE_FUTURA = timedelta(days=31)
 
 
 @dataclass
@@ -277,8 +281,11 @@ def _analizar(
             fecha = _fecha(texto_fecha)
             if fecha is None:
                 errores.append("Fecha de instalación inválida: use AAAA-MM-DD o DD/MM/AAAA.")
-            elif fecha > hoy:
-                errores.append("La fecha de instalación no puede ser futura.")
+            elif fecha > hoy + LIMITE_FUTURA:
+                # Se permite una ventana corta para cargar fechas de instalación
+                # próximas (p. ej. 2027-01-01) antes de que ocurran. No se tocan
+                # las validaciones de fecha futura de cobros y cortes.
+                errores.append("La fecha de instalación no puede ser más de 31 días en el futuro.")
 
         if nombre and not errores:
             clave_nombre = nombre.strip().casefold()

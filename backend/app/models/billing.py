@@ -17,6 +17,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Integer,
     Numeric,
+    String,
     Text,
     UniqueConstraint,
     func,
@@ -99,6 +100,10 @@ class Recibo(Base):
     id_ingreso: Mapped[int] = mapped_column(Integer, nullable=False)
     numero: Mapped[int] = mapped_column(Integer, nullable=False)
     fecha_emision: Mapped[date] = mapped_column(Date, nullable=False)
+    # Código anti-falsificación del recibo (D-086): token aleatorio que apunta
+    # al QR de verificación pública. Nullable solo para los recibos anteriores
+    # a la columna (no se rellenan en la migración).
+    codigo_verificacion: Mapped[str | None] = mapped_column(String(32), unique=True)
     archivo_url: Mapped[str | None] = mapped_column(Text)
     creado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

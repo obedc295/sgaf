@@ -1,16 +1,19 @@
 """Generación del PDF del recibo (RF-07, RF-17).
 
 Comprobante digital con los datos del recibo oficial de la junta: número,
-cantidad en números y en letras, quién paga, concepto, lugar, fecha y
-espacios para las firmas de tesorería y presidencia. La impresión es
-opcional (la junta no tiene impresora en el lugar de trabajo).
+cantidad en números y en letras, quién paga, quién es el titular, concepto,
+lugar, fecha, espacios para las firmas de tesorería y presidencia y un QR
+con el enlace de verificación pública (D-086). La impresión es opcional (la
+junta no tiene impresora en el lugar de trabajo).
 """
 
 from __future__ import annotations
 
+import io
 from datetime import date
 from decimal import Decimal
 
+import segno
 from fpdf import FPDF
 
 from app.services.cobros.comunes import nombre_mes
@@ -44,6 +47,14 @@ def _fecha_larga(fecha: date) -> str:
     return f"{fecha.day} de {nombre_mes(fecha.month)} de {fecha.year}"
 
 
+def _qr(url: str) -> io.BytesIO:
+    """PNG del QR del enlace de verificación (segno, sin dependencias nativas)."""
+    buffer = io.BytesIO()
+    segno.make(url, error="m").save(buffer, kind="png", scale=8, border=4)
+    buffer.seek(0)
+    return buffer
+
+
 class _Recibo(FPDF):  # noqa: N801 - extensión de fpdf2
     def footer(self) -> None:
         self.set_y(-12)
@@ -69,6 +80,10 @@ def construir_recibo(
     total: Decimal,
     lugar: str | None,
     conexion: str | None,
+    nombre_titular: str | None = None,
+    clave_abonado: str | None = None,
+    codigo_verificacion: str | None = None,
+    url_verificacion: str | None = None,
 ) -> bytes:
     """Devuelve el PDF del recibo en bytes (sin escribir en disco)."""
     pdf = _Recibo(format="letter", unit="mm")
@@ -102,8 +117,19 @@ def construir_recibo(
     pdf.cell(84, 6, texto_pdf(f"Lugar: {lugar or '—'}"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(95, 6, texto_pdf(f"Pagador: {nombre_pagador}"), new_x="END", new_y="LAST")
     pdf.cell(84, 6, texto_pdf(f"Concepto: {concepto}"), new_x="LMARGIN", new_y="NEXT")
-    if conexion:
-        pdf.cell(0, 6, texto_pdf(f"Conexión: {conexion}"), new_x="LMARGIN", new_y="NEXT")
+    if nombre_titular:
+        pdf.cell(0, 6, texto_pdf(f"Titular: {nombre_titular}"), new_x="LMARGIN", new_y="NEXT")
+    partes_conexion = [
+        p for p in (conexion, f"Clave {clave_abonado}" if clave_abonado else None, lugar) if p
+    ]
+    if partes_conexion:
+        pdf.cell(
+            0,
+            6,
+            texto_pdf("Conexión: " + " · ".join(partes_conexion)),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
     pdf.ln(3)
 
     # --- Detalle ----------------------------------------------------------
@@ -128,10 +154,49 @@ def construir_recibo(
     pdf.cell(0, 6, "CANTIDAD EN LETRAS", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("helvetica", "", 10)
     pdf.multi_cell(0, 6, texto_pdf(cantidad_a_letras(total).upper()), new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(6)
+    pdf.ln(4)
+
+    # --- Verificación pública con QR (D-086) ------------------------------
+    if url_verificacion and codigo_verificacion:
+        ancho_qr = 32
+        # El bloque ocupa ~45 mm: si no cabe, se pasa de página para no
+        # dibujar el QR sobre el pie ni sobre las firmas.
+        if pdf.get_y() + 45 > pdf.page_break_trigger:
+            pdf.add_page()
+        y_qr = pdf.get_y()
+        pdf.set_font("helvetica", "B", 9)
+        pdf.cell(130, 6, "VERIFICACIÓN DEL RECIBO", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("helvetica", "", 9)
+        pdf.multi_cell(
+            130,
+            5,
+            texto_pdf(
+                "Consulte la validez de este recibo en la página de la junta "
+                f"o escaneando el código. Código: {codigo_verificacion}"
+            ),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+        pdf.image(_qr(url_verificacion), x=197 - ancho_qr, y=y_qr, w=ancho_qr)
+        pdf.set_xy(197 - ancho_qr, y_qr + ancho_qr + 1)
+        pdf.set_font("helvetica", "", 7.5)
+        pdf.set_text_color(90, 90, 90)
+        pdf.multi_cell(
+            ancho_qr,
+            3.5,
+            "Escanee para verificar validez",
+            align="C",
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+        pdf.set_text_color(0, 0, 0)
+        pdf.set_y(max(pdf.get_y(), y_qr + ancho_qr + 9))
+        pdf.ln(3)
 
     # --- Firmas -----------------------------------------------------------
     pdf.set_font("helvetica", "", 10)
+    if pdf.get_y() + 26 > pdf.page_break_trigger:
+        pdf.add_page()
     y = pdf.get_y()
     pdf.line(x1=25, y1=y + 18, x2=85, y2=y + 18)
     pdf.line(x1=130, y1=y + 18, x2=190, y2=y + 18)
