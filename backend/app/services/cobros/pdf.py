@@ -113,9 +113,9 @@ def construir_recibo(
 
     # --- Datos generales --------------------------------------------------
     pdf.set_font("helvetica", "", 10)
-    pdf.cell(95, 6, texto_pdf(f"Fecha: {_fecha_larga(fecha)}"), new_x="END", new_y="LAST")
+    pdf.cell(95, 6, texto_pdf(f"Fecha: {_fecha_larga(fecha)}"), new_x="RIGHT", new_y="TOP")
     pdf.cell(84, 6, texto_pdf(f"Lugar: {lugar or '—'}"), new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(95, 6, texto_pdf(f"Pagador: {nombre_pagador}"), new_x="END", new_y="LAST")
+    pdf.cell(95, 6, texto_pdf(f"Pagador: {nombre_pagador}"), new_x="RIGHT", new_y="TOP")
     pdf.cell(84, 6, texto_pdf(f"Concepto: {concepto}"), new_x="LMARGIN", new_y="NEXT")
     if nombre_titular:
         pdf.cell(0, 6, texto_pdf(f"Titular: {nombre_titular}"), new_x="LMARGIN", new_y="NEXT")
