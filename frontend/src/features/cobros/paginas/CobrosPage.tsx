@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useConexiones } from '../../abonados/hooks'
 import { EstadoCarga, EstadoError, EstadoVacio } from '../../comun/estados'
@@ -18,14 +18,13 @@ import {
   abrirWhatsAppRecibo,
   compartirODescargarPdfRecibo,
   construirMensajeWhatsAppRecibo,
+  formatoFechaDMY,
   formatoMonto,
   normalizarTelefonoHN,
 } from '../utilidades'
 import type { ReciboFila } from '../tipos'
 import {
   CLASE_BOTON_ACCION_PRIMARIA_TARJETA,
-  CLASE_BOTON_ACCION_TARJETA,
-  CLASE_BOTON_PELIGRO_TARJETA,
   CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
   CLASE_INPUT,
@@ -379,7 +378,22 @@ function ListadoRecibos() {
   const [waError, setWaError] = useState<string | null>(null)
   const [waGuardando, setWaGuardando] = useState(false)
   const [telefonosGuardados, setTelefonosGuardados] = useState<Record<number, string>>({})
+  const [menuReciboId, setMenuReciboId] = useState<number | null>(null)
   const reintentar = useReintentarArchivo()
+
+  useEffect(() => {
+    if (menuReciboId === null) return
+    const cerrarAlClick = () => setMenuReciboId(null)
+    const cerrarAlEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuReciboId(null)
+    }
+    document.addEventListener('click', cerrarAlClick)
+    document.addEventListener('keydown', cerrarAlEscape)
+    return () => {
+      document.removeEventListener('click', cerrarAlClick)
+      document.removeEventListener('keydown', cerrarAlEscape)
+    }
+  }, [menuReciboId])
 
   const mensajeDeRecibo = (r: ReciboFila) =>
     construirMensajeWhatsAppRecibo({
@@ -474,13 +488,13 @@ function ListadoRecibos() {
   const totalPaginas = Math.max(1, Math.ceil((data?.total ?? 0) / POR_PAGINA))
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-3">
       <form
         onSubmit={alBuscar}
-        className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:flex-wrap sm:items-end"
+        className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-end"
       >
         <div className="min-w-0 flex-1 sm:min-w-56">
-          <label htmlFor="buscar-recibo" className="mb-1 block text-sm font-medium text-slate-700">
+          <label htmlFor="buscar-recibo" className="mb-1 block text-xs font-medium text-slate-700 sm:text-sm">
             Buscar recibo
           </label>
           <input
@@ -489,11 +503,14 @@ function ListadoRecibos() {
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             placeholder="Número, pagador, abonado o concepto"
-            className={CLASE_INPUT}
+            className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
           />
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
-          <button type="submit" className={CLASE_BOTON_PRIMARIO}>
+          <button
+            type="submit"
+            className="inline-flex min-h-[36px] items-center justify-center whitespace-nowrap rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-60"
+          >
             Buscar
           </button>
           <button
@@ -504,7 +521,7 @@ function ListadoRecibos() {
               setPagina(1)
             }}
             disabled={!q}
-            className={CLASE_BOTON_SECUNDARIO}
+            className="inline-flex min-h-[36px] items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
           >
             Limpiar
           </button>
@@ -537,94 +554,134 @@ function ListadoRecibos() {
       )}
       {data && data.items.length > 0 && (
         <>
-          <ul className="flex flex-col gap-3 md:hidden">
-            {data.items.map((r) => (
-              <li
-                key={r.id_recibo}
-                className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-slate-900">{r.nombre_pagador}</p>
-                    <p className="mt-0.5 text-sm text-slate-600">{r.concepto}</p>
+          <ul className="flex flex-col gap-2 md:hidden">
+            {data.items.map((r) => {
+              const menuAbierto = menuReciboId === r.id_recibo
+              const tieneMenu = r.archivo_disponible || puedeAnular
+              return (
+                <li
+                  key={r.id_recibo}
+                  className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {r.nombre_pagador}
+                      </p>
+                      <p className="truncate text-xs text-slate-600">{r.concepto}</p>
+                    </div>
+                    <p className={`text-sm font-semibold text-slate-900 ${CLASE_MONTO}`}>
+                      {formatoMonto(r.monto)}
+                    </p>
                   </div>
-                  <p className={`text-base font-semibold text-slate-900 ${CLASE_MONTO}`}>
-                    {formatoMonto(r.monto)}
-                  </p>
-                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                  <span className="font-mono whitespace-nowrap">
-                    Recibo {String(r.numero).padStart(6, '0')} · {r.fecha_emision}
-                  </span>
-                  {r.anulado && (
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
-                      <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
-                      Anulado
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                    <span className="font-mono whitespace-nowrap">
+                      Recibo {String(r.numero).padStart(6, '0')} · {formatoFechaDMY(r.fecha_emision)}
                     </span>
+                    {r.anulado && (
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
+                        <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
+                        Anulado
+                      </span>
+                    )}
+                  </div>
+
+                  {r.anulado && r.motivo_anulacion && (
+                    <p className="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-800">
+                      Motivo: {r.motivo_anulacion}
+                    </p>
                   )}
-                </div>
 
-                {r.anulado && r.motivo_anulacion && (
-                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
-                    Motivo: {r.motivo_anulacion}
-                  </p>
-                )}
-
-                {!r.anulado && (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex gap-2">
+                  {!r.anulado && (
+                    <div className="flex items-center gap-1.5 pt-0.5">
                       <button
                         type="button"
                         onClick={() => alWhatsApp(r)}
-                        className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                        className="inline-flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
                       >
-                        Enviar por WhatsApp
+                        WhatsApp
                       </button>
-                      {r.archivo_disponible && (
+                      {r.archivo_disponible ? (
                         <button
                           type="button"
-                          onClick={() => void alCompartirPdf(r)}
-                          className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                          onClick={() => void alDescargar(r.id_recibo)}
+                          className="inline-flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
                         >
-                          Compartir PDF
+                          PDF
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void alReintentar(r.id_recibo)}
+                          disabled={reintentar.isPending}
+                          className="inline-flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60"
+                        >
+                          Generar PDF
                         </button>
                       )}
+                      {tieneMenu && (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            aria-label={`Más opciones para recibo ${String(r.numero).padStart(6, '0')}`}
+                            aria-haspopup="menu"
+                            aria-expanded={menuAbierto}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setMenuReciboId(menuAbierto ? null : r.id_recibo)
+                            }}
+                            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-slate-300 bg-white text-base font-semibold leading-none text-slate-700 transition-colors hover:bg-slate-50"
+                          >
+                            ⋮
+                          </button>
+                          {menuAbierto && (
+                            <div
+                              role="menu"
+                              tabIndex={-1}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') setMenuReciboId(null)
+                                e.stopPropagation()
+                              }}
+                              className="absolute right-0 z-20 mt-1 w-40 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+                            >
+                              {r.archivo_disponible && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMenuReciboId(null)
+                                    void alCompartirPdf(r)
+                                  }}
+                                  className="block w-full px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                >
+                                  Compartir PDF
+                                </button>
+                              )}
+                              {puedeAnular && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMenuReciboId(null)
+                                    setAviso(null)
+                                    setAnulando(r)
+                                  }}
+                                  className="block w-full px-3 py-2 text-left text-xs font-semibold text-red-700 hover:bg-red-50"
+                                >
+                                  Anular
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    {r.archivo_disponible ? (
-                      <button
-                        type="button"
-                        onClick={() => void alDescargar(r.id_recibo)}
-                        className={CLASE_BOTON_ACCION_TARJETA}
-                      >
-                        Descargar PDF
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => void alReintentar(r.id_recibo)}
-                        disabled={reintentar.isPending}
-                        className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60"
-                      >
-                        Generar PDF
-                      </button>
-                    )}
-                    {puedeAnular && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAviso(null)
-                          setAnulando(r)
-                        }}
-                        className={CLASE_BOTON_PELIGRO_TARJETA}
-                      >
-                        Anular
-                      </button>
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
+                  )}
+                </li>
+              )
+            })}
           </ul>
 
           <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
@@ -646,7 +703,7 @@ function ListadoRecibos() {
                       {String(r.numero).padStart(6, '0')}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-slate-600">
-                      {r.fecha_emision}
+                      {formatoFechaDMY(r.fecha_emision)}
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-900">{r.nombre_pagador}</td>
                     <td className="px-4 py-3 text-slate-600">{r.concepto}</td>

@@ -1,9 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/AuthContext'
 import { EstadoCarga } from '../comun/estados'
 import { MenuLateral } from './MenuLateral'
 import { IconoGota, IconoMenu, IconoSalir, IconoUsuario } from '../../components/iconos'
+import { suscribirCacheLectura } from '../../lib/cacheOffline'
+
+function useEnLinea(): boolean {
+  const [enLinea, setEnLinea] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  )
+
+  useEffect(() => {
+    const marcarEnLinea = () => setEnLinea(true)
+    const marcarSinConexion = () => setEnLinea(false)
+    window.addEventListener('online', marcarEnLinea)
+    window.addEventListener('offline', marcarSinConexion)
+    return () => {
+      window.removeEventListener('online', marcarEnLinea)
+      window.removeEventListener('offline', marcarSinConexion)
+    }
+  }, [])
+
+  return enLinea
+}
 
 /**
  * Armazón de la aplicación: encabezado con contexto de junta (D-030),
@@ -14,6 +35,14 @@ export function ShellLayout() {
   const { sesion, junta, cargando, salir, cambioPasswordPendiente } = useAuth()
   const [menuAbierto, setMenuAbierto] = useState(false)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const enLinea = useEnLinea()
+  const juntaId = junta?.junta_id
+
+  useEffect(() => {
+    if (!juntaId) return
+    return suscribirCacheLectura(queryClient, juntaId)
+  }, [queryClient, juntaId])
 
   if (!sesion) return <Navigate to="/login" replace />
   if (cambioPasswordPendiente) return <Navigate to="/cambiar-password" replace />
@@ -89,6 +118,15 @@ export function ShellLayout() {
           <span className="sr-only sm:hidden">Cerrar sesión</span>
         </button>
       </header>
+
+      {!enLinea && (
+        <output
+          aria-live="polite"
+          className="block border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-900"
+        >
+          Sin conexión (mostrando datos guardados)
+        </output>
+      )}
 
       <div className="flex flex-1">
         <MenuLateral
