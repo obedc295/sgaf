@@ -39,7 +39,7 @@ test.describe('cobros y recibos (Fase 07)', () => {
     await expect(page).toHaveURL(/\/cobros$/)
     await expect(page.getByRole('heading', { name: 'Cobros y recibos' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Generar mensualidades', exact: true }).click()
+    await page.getByRole('button', { name: 'Mensualidades', exact: true }).click()
     await page.getByLabel('Año *').fill(anio)
     await page.getByLabel('Mes *').fill(mes)
     await page.getByRole('button', { name: 'Calcular' }).click()
@@ -62,7 +62,7 @@ test.describe('cobros y recibos (Fase 07)', () => {
     await page.getByRole('button', { name: 'Calcular total' }).click()
     await expect(page.getByText('Total calculado por el servidor')).toBeVisible()
 
-    const confirmar = page.getByRole('button', { name: /Confirmar cobro de L/ })
+    const confirmar = page.getByRole('button', { name: /Cobrar L/ })
     await expect(confirmar).toBeVisible()
     await confirmar.click()
 
@@ -74,7 +74,7 @@ test.describe('cobros y recibos (Fase 07)', () => {
     expect(descarga.suggestedFilename()).toMatch(/^recibo_\d{6}\.pdf$/)
 
     // --- Recibos: búsqueda por pagador ----------------------------------
-    await page.getByRole('button', { name: 'Volver' }).click()
+    await page.getByRole('button', { name: 'Volver a cobros' }).click()
     await expect(page).toHaveURL(/\/cobros$/)
     await page.getByRole('button', { name: 'Recibos' }).click()
     await page.getByLabel('Buscar recibo').fill(nombre)

@@ -59,8 +59,8 @@ test.describe('egresos y comprobantes (Fase 09)', () => {
     await expect(page.getByText(`Egreso de L 1,500.25 registrado con su comprobante.`)).toBeVisible()
 
     // --- El listado lo muestra con sus totales ---------------------------
-    await page.getByLabel('Proveedor').fill(proveedor)
-    await page.getByRole('button', { name: 'Filtrar' }).click()
+    await page.getByLabel('Buscar por proveedor').fill(proveedor)
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click()
     const tabla = page.getByRole('table')
     await expect(tabla.getByText(proveedor)).toBeVisible()
     await expect(tabla.getByRole('cell', { name: 'Materiales', exact: true })).toBeVisible()

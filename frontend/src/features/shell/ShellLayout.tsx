@@ -47,8 +47,8 @@ export function ShellLayout() {
 
         <Link
           to="/inicio"
+          title="Ir a Inicio"
           className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 pr-2 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
-          aria-label={`Ir a Inicio — ${junta.nombre}`}
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-700 text-white">
             <IconoGota className="size-5" />

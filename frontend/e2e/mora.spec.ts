@@ -32,7 +32,7 @@ async function crearAbonado(page: Page, nombre: string, lugar: string) {
 }
 
 async function generarPeriodo(page: Page, anio: string, mes: string) {
-  await page.getByRole('button', { name: 'Generar mensualidades', exact: true }).click()
+  await page.getByRole('button', { name: 'Mensualidades', exact: true }).click()
   await page.getByLabel('Año *').fill(anio)
   await page.getByLabel('Mes *').fill(mes)
   await page.getByRole('button', { name: 'Calcular' }).click()
@@ -120,11 +120,11 @@ test.describe('mora y estado de cuenta (Fase 08)', () => {
     await page.getByRole('checkbox', { name: new RegExp(anio) }).check()
     await page.getByLabel('Quién paga *').fill(nombre)
     await page.getByRole('button', { name: 'Calcular total' }).click()
-    await page.getByRole('button', { name: /Confirmar cobro de L/ }).click()
+    await page.getByRole('button', { name: /Cobrar L/ }).click()
     await expect(page.getByText(/Cobro registrado · Recibo No\./)).toBeVisible()
 
     // --- Anulación desde la lista de recibos ----------------------------
-    await page.getByRole('button', { name: 'Volver' }).click()
+    await page.getByRole('button', { name: 'Volver a cobros' }).click()
     await page.getByRole('button', { name: 'Recibos' }).click()
     await page.getByLabel('Buscar recibo').fill(nombre)
     await page.getByRole('button', { name: 'Buscar', exact: true }).click()
