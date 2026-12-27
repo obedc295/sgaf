@@ -150,7 +150,7 @@ def test_cobro_genera_codigo_y_la_verificacion_publica_devuelve_lo_impreso(
     resultado, headers = _cobrar(cliente, engine, ids_junta_a)
     recibo = resultado["recibo"]
 
-   # El listado interno expone el código para armar el enlace de verificación / WhatsApp.
+    # El listado interno expone el código para armar el enlace de verificación / WhatsApp.
     assert recibo["codigo_verificacion"]
     codigo = _codigo_de_recibo(engine, id_recibo=recibo["id_recibo"])
     assert len(codigo) == 16  # secrets.token_urlsafe(12)
