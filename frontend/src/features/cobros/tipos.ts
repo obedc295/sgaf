@@ -69,6 +69,10 @@ export interface ReciboDetalle {
   anulado: boolean
   motivo_anulacion: string | null
   mensualidades: PeriodoMonto[]
+  codigo_verificacion?: string | null
+  titular_id_persona?: number | null
+  titular_nombre?: string | null
+  titular_telefono?: string | null
 }
 
 export interface CobroResultado {
@@ -88,6 +92,10 @@ export interface ReciboFila {
   archivo_disponible: boolean
   anulado: boolean
   motivo_anulacion: string | null
+  codigo_verificacion?: string | null
+  titular_id_persona?: number | null
+  titular_nombre?: string | null
+  titular_telefono?: string | null
 }
 
 /** Resultado de anular un ingreso: el movimiento se conserva (RF-14). */

@@ -226,19 +226,21 @@ describe('CobroPage (pantalla de cobro)', () => {
     expect(await screen.findByText('Sector Centro')).toBeInTheDocument()
     expect(screen.getByText('octubre de 2026')).toBeInTheDocument()
     expect(screen.getByText('noviembre de 2026')).toBeInTheDocument()
-    expect(screen.getByText(/Tarifa inicial/)).toBeInTheDocument()
-    // Último mes pagado (fuera de los pendientes).
-    expect(screen.getByText('Último mes pagado')).toBeInTheDocument()
-    expect(screen.getByText('septiembre de 2026')).toBeInTheDocument()
+    expect(screen.getByText(/Tarifa:/)).toBeInTheDocument()
+    expect(screen.getByText(/L 100\.00/)).toBeInTheDocument()
+    // Último mes pagado en la línea compacta.
+    expect(screen.getByText(/Último pago: septiembre de 2026/)).toBeInTheDocument()
     // Sin selección no se puede calcular.
     expect(screen.getByRole('button', { name: 'Calcular total' })).toBeDisabled()
   })
 
   it('sin saldo de conexión y sin corte, los botones de conexión y tarea quedan deshabilitados', async () => {
+    const user = userEvent.setup()
     montarRuta('/cobros/10', <CobroPage />)
     expect(await screen.findByText('Sector Centro')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Cobrar conexión/reconexión' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Registrar tarea en especie' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /Más acciones/ }))
+    expect(screen.getByRole('menuitem', { name: 'Cobrar conexión/reconexión' })).toBeDisabled()
+    expect(screen.getByRole('menuitem', { name: 'Registrar tarea en especie' })).toBeDisabled()
   })
 
   it('con corte abierto habilita el cobro de reconexión (la tarea en especie sigue deshabilitada)', async () => {
@@ -246,10 +248,11 @@ describe('CobroPage (pantalla de cobro)', () => {
     montarRuta('/cobros/10', <CobroPage />, { ...vistaCobro, cortada: true })
     expect(await screen.findByText('Sector Centro')).toBeInTheDocument()
 
-    expect(screen.getByRole('button', { name: 'Cobrar conexión/reconexión' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Registrar tarea en especie' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /Más acciones/ }))
+    expect(screen.getByRole('menuitem', { name: 'Cobrar conexión/reconexión' })).toBeEnabled()
+    expect(screen.getByRole('menuitem', { name: 'Registrar tarea en especie' })).toBeDisabled()
 
-    await user.click(screen.getByRole('button', { name: 'Cobrar conexión/reconexión' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Cobrar conexión/reconexión' }))
     expect(await screen.findByText('Cobrar conexión o reconexión')).toBeInTheDocument()
     expect(screen.getByLabelText('Concepto *')).toBeInTheDocument()
     expect(
@@ -267,9 +270,9 @@ describe('CobroPage (pantalla de cobro)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Calcular total' }))
     expect(await screen.findByText(/Total calculado por el servidor/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Confirmar cobro de L 130.00/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Cobrar L 130\.00/ })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /Confirmar cobro de L 130.00/ }))
+    await user.click(screen.getByRole('button', { name: /Cobrar L 130\.00/ }))
     expect(await screen.findByText(/Cobro registrado · Recibo No. 000042/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Descargar recibo (PDF)' })).toBeInTheDocument()
     expect(screen.getByText(/octubre de 2026 · L 130.00/)).toBeInTheDocument()
@@ -280,7 +283,8 @@ describe('CobroPage (pantalla de cobro)', () => {
     montarRuta('/cobros/10', <CobroPage />)
     await screen.findByText('Sector Centro')
 
-    const input = screen.getByLabelText('Meses por adelantado')
+    await user.click(screen.getByRole('button', { name: /\+ Pagar meses adelantados/ }))
+    const input = screen.getByLabelText('Cantidad de meses por adelantado')
     expect(input).toBeDisabled()
     expect(
       screen.getByText('Primero seleccione todas las mensualidades pendientes.'),
@@ -295,9 +299,11 @@ describe('CobroPage (pantalla de cobro)', () => {
   })
 
   it('avisa de num_personas faltante solo cuando la tarifa cobra por persona', async () => {
+    const user = userEvent.setup()
     const sinPersonas: CobroConexionVista = { ...vistaCobro, num_personas: null }
     const { unmount } = montarRuta('/cobros/10', <CobroPage />, sinPersonas)
     await screen.findByText('Sector Centro')
+    await user.click(screen.getByRole('button', { name: /\+ Pagar meses adelantados/ }))
     expect(screen.getByText(/Falta el número de personas/)).toBeInTheDocument()
     unmount()
 
@@ -314,6 +320,13 @@ describe('CobroPage (pantalla de cobro)', () => {
     }
     montarRuta('/cobros/10', <CobroPage />, fija)
     await screen.findByText('Sector Centro')
+    expect(
+      screen.getByText(
+        (_content, element) =>
+          element?.tagName === 'P' && /Tarifa:\s*L 100\.00\s*fijo/.test(element.textContent ?? ''),
+      ),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /\+ Pagar meses adelantados/ }))
     expect(screen.queryByText(/Falta el número de personas/)).not.toBeInTheDocument()
   })
 })
@@ -337,7 +350,7 @@ describe('CobrosPage (sección de cobros)', () => {
     const user = userEvent.setup()
     montarRuta('/cobros', <CobrosPage />)
     await screen.findByRole('table')
-    await user.click(screen.getByRole('button', { name: 'Generar mensualidades' }))
+    await user.click(screen.getByRole('button', { name: 'Mensualidades' }))
 
     const hoy = new Date()
     const anio = screen.getByLabelText('Año *')

@@ -37,6 +37,7 @@ export function AbonadosPage() {
   const [sinPersonas, setSinPersonas] = useState(false)
   const [cortado, setCortado] = useState(false)
   const [pagina, setPagina] = useState(1)
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
   const [altaAbierta, setAltaAbierta] = useState(false)
   const [errorExportar, setErrorExportar] = useState<string | null>(null)
 
@@ -59,7 +60,9 @@ export function AbonadosPage() {
   const { data, isPending, isError, refetch } = useAbonados(filtros)
 
   const totalPaginas = Math.max(1, Math.ceil((data?.total ?? 0) / POR_PAGINA))
-  const hayFiltros = Boolean(q || estado || idLugar || sinPersonas || cortado)
+  const cantidadFiltrosAvanzados =
+    (estado ? 1 : 0) + (idLugar ? 1 : 0) + (sinPersonas ? 1 : 0) + (cortado ? 1 : 0)
+  const hayFiltros = Boolean(q || cantidadFiltrosAvanzados > 0)
 
   const limpiar = () => {
     setTexto('')
@@ -120,11 +123,11 @@ export function AbonadosPage() {
 
       <form
         onSubmit={alBuscar}
-        className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4"
+        className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-4"
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-          <div className="sm:col-span-2">
-            <label htmlFor="buscar" className="mb-1 block text-sm font-medium text-slate-700">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="buscar" className="sr-only">
               Buscar por nombre, identidad o clave
             </label>
             <input
@@ -132,110 +135,134 @@ export function AbonadosPage() {
               type="search"
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
-              placeholder="Ej. María, 0801…, A-00001"
+              placeholder="Buscar por nombre, identidad o clave…"
               className={CLASE_INPUT}
             />
           </div>
-
-          <div>
-            <label htmlFor="filtro-estado" className="mb-1 block text-sm font-medium text-slate-700">
-              Estado
-            </label>
-            <select
-              id="filtro-estado"
-              value={estado}
-              onChange={(e) => {
-                setEstado(e.target.value)
-                setPagina(1)
-              }}
-              className={CLASE_INPUT}
-            >
-              <option value="">Todos</option>
-              {(estados ?? []).map((e) => (
-                <option key={e.id_estado_pegue} value={e.nombre}>
-                  {e.nombre === 'ACTIVO' ? 'Activas' : 'Inactivas'}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="filtro-lugar" className="mb-1 block text-sm font-medium text-slate-700">
-              Lugar
-            </label>
-            <select
-              id="filtro-lugar"
-              value={idLugar}
-              onChange={(e) => {
-                setIdLugar(e.target.value)
-                setPagina(1)
-              }}
-              className={CLASE_INPUT}
-            >
-              <option value="">Todos</option>
-              {(lugares ?? []).map((l) => (
-                <option key={l.id_lugar} value={String(l.id_lugar)}>
-                  {l.ubicacion}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <label className="flex min-h-[36px] items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                className="size-4 shrink-0"
-                checked={sinPersonas}
-                onChange={(e) => {
-                  setSinPersonas(e.target.checked)
-                  setPagina(1)
-                }}
-              />
-              Sin personas registradas
-            </label>
-            <label className="flex min-h-[36px] items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                className="size-4 shrink-0"
-                checked={cortado}
-                onChange={(e) => {
-                  setCortado(e.target.checked)
-                  setPagina(1)
-                }}
-              />
-              Con corte abierto
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
-            <button type="submit" className={CLASE_BOTON_PRIMARIO}>
+          <div className="flex gap-2">
+            <button type="submit" className={`${CLASE_BOTON_PRIMARIO} flex-1 sm:flex-none`}>
               Buscar
             </button>
-            <button type="button" onClick={limpiar} className={CLASE_BOTON_SECUNDARIO} disabled={!hayFiltros}>
-              Limpiar
+            <button
+              type="button"
+              aria-expanded={filtrosAbiertos}
+              onClick={() => setFiltrosAbiertos((abierto) => !abierto)}
+              className={`${CLASE_BOTON_SECUNDARIO} inline-flex items-center gap-1.5 whitespace-nowrap`}
+            >
+              Filtros
+              {cantidadFiltrosAvanzados > 0 && (
+                <span className="inline-flex size-5 items-center justify-center rounded-full bg-teal-700 text-[11px] font-semibold text-white">
+                  {cantidadFiltrosAvanzados}
+                </span>
+              )}
             </button>
           </div>
         </div>
+
+        {filtrosAbiertos && (
+          <div className="flex flex-col gap-3 border-t border-slate-100 pt-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="filtro-estado" className="mb-1 block text-sm font-medium text-slate-700">
+                  Estado
+                </label>
+                <select
+                  id="filtro-estado"
+                  value={estado}
+                  onChange={(e) => {
+                    setEstado(e.target.value)
+                    setPagina(1)
+                  }}
+                  className={CLASE_INPUT}
+                >
+                  <option value="">Todos</option>
+                  {(estados ?? []).map((e) => (
+                    <option key={e.id_estado_pegue} value={e.nombre}>
+                      {e.nombre === 'ACTIVO' ? 'Activas' : 'Inactivas'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="filtro-lugar" className="mb-1 block text-sm font-medium text-slate-700">
+                  Lugar
+                </label>
+                <select
+                  id="filtro-lugar"
+                  value={idLugar}
+                  onChange={(e) => {
+                    setIdLugar(e.target.value)
+                    setPagina(1)
+                  }}
+                  className={CLASE_INPUT}
+                >
+                  <option value="">Todos</option>
+                  {(lugares ?? []).map((l) => (
+                    <option key={l.id_lugar} value={String(l.id_lugar)}>
+                      {l.ubicacion}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                <label className="flex min-h-[36px] items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0"
+                    checked={sinPersonas}
+                    onChange={(e) => {
+                      setSinPersonas(e.target.checked)
+                      setPagina(1)
+                    }}
+                  />
+                  Sin personas registradas
+                </label>
+                <label className="flex min-h-[36px] items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0"
+                    checked={cortado}
+                    onChange={(e) => {
+                      setCortado(e.target.checked)
+                      setPagina(1)
+                    }}
+                  />
+                  Con corte abierto
+                </label>
+              </div>
+
+              <button
+                type="button"
+                onClick={limpiar}
+                className={CLASE_BOTON_SECUNDARIO}
+                disabled={!hayFiltros}
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          </div>
+        )}
       </form>
 
       {data && data.totales && (
-        <ul className="flex flex-wrap gap-2 text-sm">
-          <li className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700">
+        <ul className="flex flex-nowrap gap-2 overflow-x-auto whitespace-nowrap pb-1 text-sm">
+          <li className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700">
             <strong>{data.totales.personas}</strong> personas
           </li>
-          <li className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700">
+          <li className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700">
             <strong>{data.totales.conexiones}</strong> conexiones
           </li>
-          <li className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-800">
+          <li className="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-800">
             <strong>{data.totales.activas}</strong> activas
           </li>
-          <li className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-red-800">
+          <li className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-red-800">
             <strong>{data.totales.cortadas}</strong> cortadas
           </li>
-          <li className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-amber-800">
+          <li className="shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-amber-800">
             <strong>{data.totales.sin_personas}</strong> sin personas
           </li>
         </ul>

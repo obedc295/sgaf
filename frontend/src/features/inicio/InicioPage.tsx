@@ -139,14 +139,13 @@ function Tablero({ resumen, permisos }: { resumen: ResumenInicio; permisos: read
         <AvisoSaldoInicial
           periodo={periodo}
           puedeRegistrar={puede(permisos, 'gestionar_cierres')}
-          puedeVerInforme={puede(permisos, 'ver_informes')}
         />
       )}
 
       {/* 2. Indicadores principales del mes. */}
       <section
         aria-label="Indicadores principales"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
         <Kpi
           etiqueta={`Ingresos de ${periodo}`}
@@ -359,48 +358,34 @@ function Tablero({ resumen, permisos }: { resumen: ResumenInicio; permisos: read
 function AvisoSaldoInicial({
   periodo,
   puedeRegistrar,
-  puedeVerInforme,
 }: {
   periodo: string
   puedeRegistrar: boolean
-  puedeVerInforme: boolean
 }) {
   return (
     <section
       aria-label="Saldo inicial pendiente"
-      className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 shadow-sm sm:flex-row sm:items-center sm:gap-4"
+      className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:gap-4"
     >
       <div className="flex items-start gap-3 sm:min-w-0 sm:flex-1 sm:items-center">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100">
-          <IconoContabilidad className="size-5 text-amber-700" aria-hidden="true" />
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-100">
+          <IconoContabilidad className="size-4 text-amber-700" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-amber-900">Sin saldo inicial registrado</p>
-          <p className="mt-0.5 text-sm text-amber-800">
-            La junta debe digitar el saldo inicial en contabilidad para ver el saldo de {periodo} y
-            poder cerrar el mes.
+          <p className="mt-0.5 text-xs text-amber-800 sm:text-sm">
+            Registre el saldo inicial en contabilidad para ver el saldo de {periodo} y poder cerrar
+            el mes.
           </p>
         </div>
       </div>
-      {(puedeVerInforme || puedeRegistrar) && (
-        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:shrink-0 sm:flex-row sm:items-center sm:gap-3">
-          {puedeVerInforme && (
-            <Link
-              to="/informes"
-              className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 bg-white px-3.5 py-2 text-sm font-semibold text-amber-900 transition-colors duration-200 hover:bg-amber-100 sm:w-auto sm:border-transparent sm:bg-transparent sm:px-2 sm:underline-offset-4 sm:hover:bg-transparent sm:hover:underline"
-            >
-              Ver informe financiero
-            </Link>
-          )}
-          {puedeRegistrar && (
-            <Link
-              to="/contabilidad"
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:bg-teal-800 sm:w-auto"
-            >
-              Registrar saldo inicial
-            </Link>
-          )}
-        </div>
+      {puedeRegistrar && (
+        <Link
+          to="/contabilidad"
+          className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:bg-teal-800 sm:w-auto"
+        >
+          Registrar saldo inicial
+        </Link>
       )}
     </section>
   )
@@ -427,20 +412,22 @@ function Kpi({
     verde: 'bg-emerald-50 text-emerald-700',
   } as const
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex min-h-10 items-center gap-2.5">
+    <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+      <div className="flex min-h-8 items-center gap-2">
         <span
           aria-hidden="true"
-          className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${contenedores[tono]}`}
+          className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${contenedores[tono]}`}
         >
           {icono}
         </span>
-        <p className="min-w-0 text-sm font-medium leading-snug text-slate-600">{etiqueta}</p>
+        <p className="min-w-0 text-xs font-medium leading-snug text-slate-600 sm:text-sm">
+          {etiqueta}
+        </p>
       </div>
-      <p className="mt-3 whitespace-nowrap text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
+      <p className="mt-2 whitespace-nowrap text-lg font-semibold tracking-tight tabular-nums text-slate-900 sm:text-2xl">
         {valor}
       </p>
-      <p className="mt-1 text-sm text-slate-500">{detalle}</p>
+      <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{detalle}</p>
     </div>
   )
 }
