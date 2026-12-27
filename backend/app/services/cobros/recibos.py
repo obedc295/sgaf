@@ -96,9 +96,29 @@ def mensualidades_del_ingreso(db: Session, ingreso: Ingreso) -> list[PeriodoMont
     return [PeriodoMonto(anio=m.anio, mes=m.mes, monto=m.monto) for m in filas]
 
 
+def _datos_titular(
+    db: Session, junta_id: int, id_pegue: int | None
+) -> tuple[int | None, str | None, str | None]:
+    """(id_persona, nombre_completo, telefono) del titular vigente de la junta."""
+    if id_pegue is None:
+        return None, None, None
+    from app.services.padron import comunes as padron
+
+    titular = padron.titular_vigente(db, junta_id, id_pegue)
+    if titular is None:
+        return None, None, None
+    persona = db.get(Persona, titular.id_persona)
+    if persona is None or persona.junta_id != junta_id:
+        return None, None, None
+    return persona.id_persona, persona.nombre_completo, persona.telefono
+
+
 def a_salida(db: Session, recibo: Recibo) -> ReciboSalida:
     """Detalle del recibo con el ingreso que lo respalda."""
     ingreso = _ingreso(db, recibo)
+    titular_id, titular_nombre, titular_telefono = _datos_titular(
+        db, recibo.junta_id, ingreso.id_pegue
+    )
     return ReciboSalida(
         id_recibo=recibo.id_recibo,
         id_ingreso=ingreso.id_ingreso,
@@ -112,6 +132,10 @@ def a_salida(db: Session, recibo: Recibo) -> ReciboSalida:
         anulado=ingreso.anulado_en is not None,
         motivo_anulacion=ingreso.motivo_anulacion,
         mensualidades=mensualidades_del_ingreso(db, ingreso),
+        codigo_verificacion=recibo.codigo_verificacion,
+        titular_id_persona=titular_id,
+        titular_nombre=titular_nombre,
+        titular_telefono=titular_telefono,
     )
 
 
@@ -211,6 +235,9 @@ def buscar_recibos(
     items: list[ReciboFila] = []
     for recibo in filas:
         ingreso = _ingreso(db, recibo)
+        titular_id, titular_nombre, titular_telefono = _datos_titular(
+            db, junta_id, ingreso.id_pegue
+        )
         items.append(
             ReciboFila(
                 id_recibo=recibo.id_recibo,
@@ -223,6 +250,10 @@ def buscar_recibos(
                 archivo_disponible=_archivo_disponible(recibo.archivo_url),
                 anulado=ingreso.anulado_en is not None,
                 motivo_anulacion=ingreso.motivo_anulacion,
+                codigo_verificacion=recibo.codigo_verificacion,
+                titular_id_persona=titular_id,
+                titular_nombre=titular_nombre,
+                titular_telefono=titular_telefono,
             )
         )
     return ReciboListadoSalida(items=items, total=total)

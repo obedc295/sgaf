@@ -64,6 +64,7 @@ export function ResultadoCobro({
       nombreJunta,
       nombreTitular,
       numeroRecibo: resultado.recibo.numero,
+      fechaEmision: resultado.recibo.fecha_emision,
       monto: resultado.recibo.monto,
       detalleConcepto,
       codigoVerificacion: resultado.recibo.codigo_verificacion,
