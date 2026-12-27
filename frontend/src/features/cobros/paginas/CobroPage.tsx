@@ -276,7 +276,7 @@ export function CobroPage() {
             </p>
           </div>
         </div>
-        <p className="mt-2 truncate text-xs text-slate-600">
+        <p className="mt-2 text-xs text-slate-600">
           Titular: {data.titular?.nombre_completo ?? 'Sin titular'} · {textoPersonas} · Último
           pago: {textoUltimoPago}
         </p>
