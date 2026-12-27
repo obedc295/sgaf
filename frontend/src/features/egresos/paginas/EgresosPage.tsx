@@ -38,6 +38,7 @@ export function EgresosPage() {
     id_concepto: '',
   })
   const [filtros, setFiltros] = useState<FiltrosEgresos>({ pagina: 1 })
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
   const [pagina, setPagina] = useState(1)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -73,6 +74,8 @@ export function EgresosPage() {
   }
 
   const totalPaginas = Math.max(1, Math.ceil((data?.total ?? 0) / POR_PAGINA))
+  const cantidadFiltrosAvanzados =
+    (campos.fecha_desde ? 1 : 0) + (campos.fecha_hasta ? 1 : 0) + (campos.id_concepto ? 1 : 0)
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,81 +97,106 @@ export function EgresosPage() {
 
       <form
         onSubmit={alBuscar}
-        className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4"
+        className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-4"
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-          <div>
-            <label htmlFor="filtro-desde" className="mb-1 block text-sm font-medium text-slate-700">
-              Desde
-            </label>
-            <input
-              id="filtro-desde"
-              type="date"
-              value={campos.fecha_desde}
-              onChange={(e) => setCampos((c) => ({ ...c, fecha_desde: e.target.value }))}
-              className={CLASE_INPUT}
-            />
-          </div>
-          <div>
-            <label htmlFor="filtro-hasta" className="mb-1 block text-sm font-medium text-slate-700">
-              Hasta
-            </label>
-            <input
-              id="filtro-hasta"
-              type="date"
-              value={campos.fecha_hasta}
-              onChange={(e) => setCampos((c) => ({ ...c, fecha_hasta: e.target.value }))}
-              className={CLASE_INPUT}
-            />
-          </div>
-          <div>
-            <label htmlFor="filtro-proveedor" className="mb-1 block text-sm font-medium text-slate-700">
-              Proveedor
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="filtro-proveedor" className="sr-only">
+              Buscar por proveedor
             </label>
             <input
               id="filtro-proveedor"
               type="search"
               value={campos.proveedor}
               onChange={(e) => setCampos((c) => ({ ...c, proveedor: e.target.value }))}
-              placeholder="Ej. Ferretería El Progreso"
+              placeholder="Buscar por proveedor (ej. Ferretería El Progreso)…"
               className={CLASE_INPUT}
             />
           </div>
-          <div>
-            <label htmlFor="filtro-concepto" className="mb-1 block text-sm font-medium text-slate-700">
-              Tipo de gasto
-            </label>
-            <select
-              id="filtro-concepto"
-              value={campos.id_concepto}
-              onChange={(e) => setCampos((c) => ({ ...c, id_concepto: e.target.value }))}
-              className={CLASE_INPUT}
+          <div className="flex gap-2">
+            <button type="submit" className={`${CLASE_BOTON_PRIMARIO} flex-1 sm:flex-none`}>
+              Buscar
+            </button>
+            <button
+              type="button"
+              aria-expanded={filtrosAbiertos}
+              onClick={() => setFiltrosAbiertos((abierto) => !abierto)}
+              className={`${CLASE_BOTON_SECUNDARIO} inline-flex items-center gap-1.5 whitespace-nowrap`}
             >
-              <option value="">Todos</option>
-              {(conceptos ?? []).map((c) => (
-                <option key={c.id_concepto} value={c.id_concepto}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
+              Filtros
+              {cantidadFiltrosAvanzados > 0 && (
+                <span className="inline-flex size-5 items-center justify-center rounded-full bg-teal-700 text-[11px] font-semibold text-white">
+                  {cantidadFiltrosAvanzados}
+                </span>
+              )}
+            </button>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
-          <button type="submit" className={CLASE_BOTON_PRIMARIO}>
-            Filtrar
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCampos({ fecha_desde: '', fecha_hasta: '', proveedor: '', id_concepto: '' })
-              setFiltros({ pagina: 1 })
-              setPagina(1)
-            }}
-            className={CLASE_BOTON_SECUNDARIO}
-          >
-            Limpiar
-          </button>
-        </div>
+
+        {filtrosAbiertos && (
+          <div className="flex flex-col gap-3 border-t border-slate-100 pt-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="filtro-desde" className="mb-1 block text-sm font-medium text-slate-700">
+                  Desde
+                </label>
+                <input
+                  id="filtro-desde"
+                  type="date"
+                  value={campos.fecha_desde}
+                  onChange={(e) => setCampos((c) => ({ ...c, fecha_desde: e.target.value }))}
+                  className={CLASE_INPUT}
+                />
+              </div>
+              <div>
+                <label htmlFor="filtro-hasta" className="mb-1 block text-sm font-medium text-slate-700">
+                  Hasta
+                </label>
+                <input
+                  id="filtro-hasta"
+                  type="date"
+                  value={campos.fecha_hasta}
+                  onChange={(e) => setCampos((c) => ({ ...c, fecha_hasta: e.target.value }))}
+                  className={CLASE_INPUT}
+                />
+              </div>
+              <div>
+                <label htmlFor="filtro-concepto" className="mb-1 block text-sm font-medium text-slate-700">
+                  Tipo de gasto
+                </label>
+                <select
+                  id="filtro-concepto"
+                  value={campos.id_concepto}
+                  onChange={(e) => setCampos((c) => ({ ...c, id_concepto: e.target.value }))}
+                  className={CLASE_INPUT}
+                >
+                  <option value="">Todos</option>
+                  {(conceptos ?? []).map((c) => (
+                    <option key={c.id_concepto} value={c.id_concepto}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setCampos({ fecha_desde: '', fecha_hasta: '', proveedor: '', id_concepto: '' })
+                  setFiltros({ pagina: 1 })
+                  setPagina(1)
+                }}
+                className={CLASE_BOTON_SECUNDARIO}
+              >
+                Limpiar filtros
+              </button>
+              <button type="submit" className={CLASE_BOTON_PRIMARIO}>
+                Aplicar
+              </button>
+            </div>
+          </div>
+        )}
       </form>
 
       <AlertaError mensaje={error} />

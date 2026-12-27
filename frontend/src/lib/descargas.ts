@@ -7,7 +7,10 @@ import { leerSesion } from './sesion'
  * la sesión y se dispara la descarga en el navegador con el nombre que
  * indique el servidor (`Content-Disposition`).
  */
-export async function descargarArchivo(ruta: string, nombrePorDefecto: string): Promise<void> {
+export async function obtenerBlobArchivo(
+  ruta: string,
+  nombrePorDefecto: string,
+): Promise<{ blob: Blob; nombre: string }> {
   const token = leerSesion()?.token
   let respuesta: Response
   try {
@@ -31,6 +34,11 @@ export async function descargarArchivo(ruta: string, nombrePorDefecto: string): 
   const nombre =
     /filename="([^"]+)"/.exec(respuesta.headers.get('content-disposition') ?? '')?.[1] ??
     nombrePorDefecto
+  return { blob, nombre }
+}
+
+export async function descargarArchivo(ruta: string, nombrePorDefecto: string): Promise<void> {
+  const { blob, nombre } = await obtenerBlobArchivo(ruta, nombrePorDefecto)
   dispararDescarga(blob, nombre)
 }
 

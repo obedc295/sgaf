@@ -5,7 +5,7 @@
  */
 
 import { api } from '../../lib/api'
-import { descargarArchivo } from '../../lib/descargas'
+import { descargarArchivo, obtenerBlobArchivo } from '../../lib/descargas'
 import type {
   AnulacionSalida,
   ArchivoRecibo,
@@ -111,4 +111,13 @@ export function reintentarArchivo(idRecibo: number): Promise<ArchivoRecibo> {
  */
 export function descargarRecibo(idRecibo: number): Promise<void> {
   return descargarArchivo(`/api/v1/recibos/${idRecibo}/archivo`, `recibo_${idRecibo}.pdf`)
+}
+
+/** Obtiene el blob del PDF del recibo (para compartir vía Web Share API o descargar). */
+export function obtenerPdfRecibo(
+  idRecibo: number,
+  numero?: number,
+): Promise<{ blob: Blob; nombre: string }> {
+  const etiqueta = numero !== undefined ? String(numero).padStart(6, '0') : String(idRecibo)
+  return obtenerBlobArchivo(`/api/v1/recibos/${idRecibo}/archivo`, `recibo-${etiqueta}.pdf`)
 }

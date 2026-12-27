@@ -1,31 +1,126 @@
 import { useState } from 'react'
 import { ErrorApi } from '../../../lib/api'
+import { modificarAbonado } from '../../abonados/api'
 import { descargarRecibo } from '../api'
 import { useReintentarArchivo } from '../hooks'
 import type { CobroResultado } from '../tipos'
-import { formatoMonto, formatoPeriodo } from '../utilidades'
+import {
+  abrirWhatsAppRecibo,
+  compartirODescargarPdfRecibo,
+  construirMensajeWhatsAppRecibo,
+  formatoMonto,
+  formatoPeriodo,
+  normalizarTelefonoHN,
+} from '../utilidades'
 import { AlertaError } from '../../abonados/componentes/AlertaError'
 import {
   CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
+  CLASE_INPUT,
   CLASE_MONTO,
 } from '../../abonados/componentes/campos'
 
 /**
- * Confirmación de un cobro emitido: recibo numerado, monto, meses cubiertos
- * y acceso inmediato al PDF (o reintento si el archivo quedó pendiente).
+ * Confirmación de un cobro emitido: recibo numerado, monto, meses cubiertos,
+ * descarga/compartir PDF y envío gratuito por WhatsApp (sin costo de API).
  */
 export function ResultadoCobro({
   resultado,
+  titular,
+  nombreJunta,
+  onTelefonoGuardado,
   onNuevoCobro,
 }: {
   resultado: CobroResultado
+  titular?: { id_persona: number; nombre_completo: string; telefono: string | null } | null
+  nombreJunta?: string
+  onTelefonoGuardado?: (telefono: string) => void
   onNuevoCobro?: () => void
 }) {
   const reintentar = useReintentarArchivo()
   const [error, setError] = useState<string | null>(null)
   const [descargando, setDescargando] = useState(false)
+  const [compartiendo, setCompartiendo] = useState(false)
   const [pdfDisponible, setPdfDisponible] = useState(resultado.archivo_disponible)
+
+  const [telefonoLocal, setTelefonoLocal] = useState<string>(
+    titular?.telefono ?? resultado.recibo.titular_telefono ?? '',
+  )
+  const [pidiendoTelefono, setPidiendoTelefono] = useState(false)
+  const [inputTelefono, setInputTelefono] = useState('')
+  const [guardandoTel, setGuardandoTel] = useState(false)
+  const [errorTel, setErrorTel] = useState<string | null>(null)
+
+  const titularId = titular?.id_persona ?? resultado.recibo.titular_id_persona ?? null
+  const nombreTitular =
+    titular?.nombre_completo ?? resultado.recibo.titular_nombre ?? resultado.recibo.nombre_pagador
+
+  const construirMensaje = () => {
+    const detalleConcepto =
+      resultado.recibo.mensualidades.length > 0
+        ? resultado.recibo.mensualidades.map((m) => formatoPeriodo(m.anio, m.mes)).join(', ')
+        : resultado.recibo.concepto
+    return construirMensajeWhatsAppRecibo({
+      nombreJunta,
+      nombreTitular,
+      numeroRecibo: resultado.recibo.numero,
+      monto: resultado.recibo.monto,
+      detalleConcepto,
+      codigoVerificacion: resultado.recibo.codigo_verificacion,
+    })
+  }
+
+  const alWhatsApp = () => {
+    setError(null)
+    setErrorTel(null)
+    const norm = normalizarTelefonoHN(telefonoLocal)
+    if (norm.length >= 8) {
+      abrirWhatsAppRecibo(construirMensaje(), norm)
+      return
+    }
+    setInputTelefono('')
+    setPidiendoTelefono(true)
+  }
+
+  const alConfirmarTelefono = async () => {
+    const digitos = inputTelefono.replace(/\D/g, '')
+    if (digitos.length !== 8) {
+      setErrorTel('Ingrese un número de 8 dígitos (ej. 82937920).')
+      return
+    }
+    setErrorTel(null)
+    const norm = normalizarTelefonoHN(digitos)
+    if (titularId) {
+      setGuardandoTel(true)
+      try {
+        await modificarAbonado(titularId, { telefono: digitos })
+        setTelefonoLocal(digitos)
+        onTelefonoGuardado?.(digitos)
+      } catch (e) {
+        setErrorTel(e instanceof ErrorApi ? e.message : 'No se pudo guardar el teléfono.')
+        setGuardandoTel(false)
+        return
+      } finally {
+        setGuardandoTel(false)
+      }
+    } else {
+      setTelefonoLocal(digitos)
+    }
+    setPidiendoTelefono(false)
+    abrirWhatsAppRecibo(construirMensaje(), norm)
+  }
+
+  const alCompartirPdf = async () => {
+    setError(null)
+    setCompartiendo(true)
+    try {
+      await compartirODescargarPdfRecibo(resultado.recibo.id_recibo, resultado.recibo.numero)
+    } catch (e) {
+      setError(e instanceof ErrorApi ? e.message : 'No se pudo compartir el PDF.')
+    } finally {
+      setCompartiendo(false)
+    }
+  }
 
   const alDescargar = async () => {
     setError(null)
@@ -89,6 +184,83 @@ export function ResultadoCobro({
       )}
 
       <AlertaError mensaje={error} />
+
+      {!resultado.recibo.anulado && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={alWhatsApp}
+            className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 sm:flex-none"
+          >
+            Enviar por WhatsApp
+          </button>
+          {pdfDisponible && (
+            <button
+              type="button"
+              onClick={() => void alCompartirPdf()}
+              disabled={compartiendo}
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 sm:flex-none"
+            >
+              {compartiendo ? 'Preparando…' : 'Compartir PDF'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {pidiendoTelefono && (
+        <div className="flex flex-col gap-2 rounded-lg border border-emerald-300 bg-white p-3">
+          <label
+            htmlFor="wa-tel-resultado"
+            className="text-xs font-semibold text-slate-700"
+          >
+            Número de WhatsApp de {nombreTitular} (8 dígitos)
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="wa-tel-resultado"
+              type="tel"
+              inputMode="numeric"
+              maxLength={8}
+              placeholder="Ej. 82937920"
+              value={inputTelefono}
+              onChange={(e) => setInputTelefono(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              className={`${CLASE_INPUT} flex-1`}
+            />
+            <button
+              type="button"
+              onClick={() => void alConfirmarTelefono()}
+              disabled={guardandoTel}
+              className="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            >
+              {guardandoTel ? 'Guardando…' : 'Guardar y enviar'}
+            </button>
+          </div>
+          {errorTel && (
+            <p role="alert" className="text-xs text-red-700">
+              {errorTel}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setPidiendoTelefono(false)
+                abrirWhatsAppRecibo(construirMensaje(), null)
+              }}
+              className="font-medium text-emerald-700 hover:underline"
+            >
+              Enviar sin guardar
+            </button>
+            <button
+              type="button"
+              onClick={() => setPidiendoTelefono(false)}
+              className="font-medium text-slate-500 hover:underline"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {pdfDisponible ? (

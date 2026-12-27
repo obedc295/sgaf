@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { EstadoCarga } from '../comun/estados'
 import { MenuLateral } from './MenuLateral'
@@ -45,15 +45,21 @@ export function ShellLayout() {
           <IconoMenu className="size-5" />
         </button>
 
-        <span className="flex size-8 items-center justify-center rounded-full bg-teal-700 text-white">
-          <IconoGota className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-slate-900">{junta.nombre}</p>
-          <p className="truncate text-xs text-slate-500">
-            {junta.codigo} · Rol: {junta.rol}
-          </p>
-        </div>
+        <Link
+          to="/inicio"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 pr-2 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+          aria-label={`Ir a Inicio — ${junta.nombre}`}
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-700 text-white">
+            <IconoGota className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-900">{junta.nombre}</p>
+            <p className="truncate text-xs text-slate-500">
+              {junta.codigo} · Rol: {junta.rol}
+            </p>
+          </div>
+        </Link>
 
         <button
           type="button"

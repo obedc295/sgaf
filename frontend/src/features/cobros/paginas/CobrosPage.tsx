@@ -9,11 +9,18 @@ import { useAuth } from '../../auth/AuthContext'
 import { puede } from '../../../lib/permisos'
 import { ErrorApi } from '../../../lib/api'
 import { descargarRecibo } from '../api'
+import { modificarAbonado } from '../../abonados/api'
 import { useRecibos, useReintentarArchivo, useTarifas } from '../hooks'
 import { FormGenerar } from '../formularios/FormGenerar'
 import { FormTarifa } from '../formularios/FormTarifa'
 import { FormAnulacion } from '../formularios/FormAnulacion'
-import { formatoMonto } from '../utilidades'
+import {
+  abrirWhatsAppRecibo,
+  compartirODescargarPdfRecibo,
+  construirMensajeWhatsAppRecibo,
+  formatoMonto,
+  normalizarTelefonoHN,
+} from '../utilidades'
 import type { ReciboFila } from '../tipos'
 import {
   CLASE_BOTON_ACCION_PRIMARIA_TARJETA,
@@ -31,8 +38,8 @@ type Pestana = 'cobrar' | 'generar' | 'recibos'
 
 const PESTANAS: { id: Pestana; etiqueta: string }[] = [
   { id: 'cobrar', etiqueta: 'Cobrar' },
-  { id: 'generar', etiqueta: 'Generar mensualidades' },
   { id: 'recibos', etiqueta: 'Recibos' },
+  { id: 'generar', etiqueta: 'Mensualidades' },
 ]
 
 /**
@@ -67,35 +74,41 @@ export function CobrosPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Cobros y recibos</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold text-slate-900 sm:text-2xl">Cobros y recibos</h1>
         {puedeTarifas && (
-          <button type="button" onClick={() => setTarifasAbiertas(true)} className={CLASE_BOTON_SECUNDARIO}>
-            Administrar tarifas
+          <button
+            type="button"
+            onClick={() => setTarifasAbiertas(true)}
+            className="inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:text-sm"
+          >
+            Tarifas
           </button>
         )}
       </div>
 
-      <nav aria-label="Secciones de cobros" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        {PESTANAS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => setPestana(p.id)}
-            aria-current={pestana === p.id ? 'page' : undefined}
-            className={
-              pestana === p.id
-                ? `inline-flex min-h-[44px] items-center justify-center rounded-lg bg-teal-700 px-3 py-2 text-center text-sm font-semibold text-white transition-colors sm:whitespace-nowrap sm:px-4 ${
-                    p.id === 'generar' ? 'col-span-2 sm:col-span-1' : ''
-                  }`
-                : `inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-center text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:whitespace-nowrap sm:px-4 ${
-                    p.id === 'generar' ? 'col-span-2 sm:col-span-1' : ''
-                  }`
-            }
-          >
-            {p.etiqueta}
-          </button>
-        ))}
+      <nav
+        aria-label="Secciones de cobros"
+        className="flex border-b border-slate-200"
+      >
+        {PESTANAS.map((p) => {
+          const activa = pestana === p.id
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setPestana(p.id)}
+              aria-current={activa ? 'page' : undefined}
+              className={`flex-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-center text-sm transition-colors sm:flex-none sm:px-4 ${
+                activa
+                  ? 'border-teal-700 font-semibold text-teal-700'
+                  : 'border-transparent font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900'
+              }`}
+            >
+              {p.etiqueta}
+            </button>
+          )
+        })}
       </nav>
 
       {pestana === 'cobrar' && (
@@ -361,7 +374,71 @@ function ListadoRecibos() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [anulando, setAnulando] = useState<ReciboFila | null>(null)
+  const [waRecibo, setWaRecibo] = useState<ReciboFila | null>(null)
+  const [waTelefono, setWaTelefono] = useState('')
+  const [waError, setWaError] = useState<string | null>(null)
+  const [waGuardando, setWaGuardando] = useState(false)
+  const [telefonosGuardados, setTelefonosGuardados] = useState<Record<number, string>>({})
   const reintentar = useReintentarArchivo()
+
+  const mensajeDeRecibo = (r: ReciboFila) =>
+    construirMensajeWhatsAppRecibo({
+      nombreJunta: junta?.nombre,
+      nombreTitular: r.titular_nombre ?? r.nombre_pagador,
+      numeroRecibo: r.numero,
+      monto: r.monto,
+      detalleConcepto: r.concepto,
+      codigoVerificacion: r.codigo_verificacion,
+    })
+
+  const alWhatsApp = (r: ReciboFila) => {
+    setError(null)
+    setWaError(null)
+    const telActual = telefonosGuardados[r.id_recibo] ?? r.titular_telefono ?? ''
+    const norm = normalizarTelefonoHN(telActual)
+    if (norm.length >= 8) {
+      abrirWhatsAppRecibo(mensajeDeRecibo(r), norm)
+      return
+    }
+    setWaTelefono('')
+    setWaRecibo(r)
+  }
+
+  const alConfirmarWa = async () => {
+    if (!waRecibo) return
+    const digitos = waTelefono.replace(/\D/g, '')
+    if (digitos.length !== 8) {
+      setWaError('Ingrese un número de 8 dígitos (ej. 82937920).')
+      return
+    }
+    setWaError(null)
+    const norm = normalizarTelefonoHN(digitos)
+    if (waRecibo.titular_id_persona) {
+      setWaGuardando(true)
+      try {
+        await modificarAbonado(waRecibo.titular_id_persona, { telefono: digitos })
+      } catch (e) {
+        setWaError(e instanceof ErrorApi ? e.message : 'No se pudo guardar el teléfono.')
+        setWaGuardando(false)
+        return
+      } finally {
+        setWaGuardando(false)
+      }
+    }
+    setTelefonosGuardados((prev) => ({ ...prev, [waRecibo.id_recibo]: digitos }))
+    const mensaje = mensajeDeRecibo(waRecibo)
+    setWaRecibo(null)
+    abrirWhatsAppRecibo(mensaje, norm)
+  }
+
+  const alCompartirPdf = async (r: ReciboFila) => {
+    setError(null)
+    try {
+      await compartirODescargarPdfRecibo(r.id_recibo, r.numero)
+    } catch (e) {
+      setError(e instanceof ErrorApi ? e.message : 'No se pudo compartir el PDF.')
+    }
+  }
 
   const filtros = useMemo(
     () => ({ q: q || undefined, pagina, por_pagina: POR_PAGINA }),
@@ -495,6 +572,24 @@ function ListadoRecibos() {
 
                 {!r.anulado && (
                   <div className="flex flex-col gap-2">
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => alWhatsApp(r)}
+                        className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                      >
+                        Enviar por WhatsApp
+                      </button>
+                      {r.archivo_disponible && (
+                        <button
+                          type="button"
+                          onClick={() => void alCompartirPdf(r)}
+                          className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        >
+                          Compartir PDF
+                        </button>
+                      )}
+                    </div>
                     {r.archivo_disponible ? (
                       <button
                         type="button"
@@ -573,6 +668,22 @@ function ListadoRecibos() {
                           </>
                         ) : (
                           <>
+                            <button
+                              type="button"
+                              onClick={() => alWhatsApp(r)}
+                              className="whitespace-nowrap font-medium text-emerald-700 hover:underline"
+                            >
+                              Enviar por WhatsApp
+                            </button>
+                            {r.archivo_disponible && (
+                              <button
+                                type="button"
+                                onClick={() => void alCompartirPdf(r)}
+                                className="whitespace-nowrap font-medium text-slate-700 hover:underline"
+                              >
+                                Compartir PDF
+                              </button>
+                            )}
                             {r.archivo_disponible ? (
                               <button
                                 type="button"
@@ -651,6 +762,59 @@ function ListadoRecibos() {
               )
             }}
           />
+        </Modal>
+      )}
+
+      {waRecibo && (
+        <Modal titulo="Enviar recibo por WhatsApp" onCerrar={() => setWaRecibo(null)}>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-slate-600">
+              No hay teléfono registrado para{' '}
+              <strong>{waRecibo.titular_nombre ?? waRecibo.nombre_pagador}</strong>. Ingrese un
+              número de WhatsApp de 8 dígitos para enviarlo.
+            </p>
+            <div>
+              <label htmlFor="wa-tel-modal" className="mb-1 block text-sm font-medium text-slate-700">
+                Número de WhatsApp
+              </label>
+              <input
+                id="wa-tel-modal"
+                type="tel"
+                inputMode="numeric"
+                maxLength={8}
+                placeholder="Ej. 82937920"
+                value={waTelefono}
+                onChange={(e) => setWaTelefono(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                className={CLASE_INPUT}
+              />
+              {waError && (
+                <p role="alert" className="mt-1 text-xs text-red-700">
+                  {waError}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  const mensaje = mensajeDeRecibo(waRecibo)
+                  setWaRecibo(null)
+                  abrirWhatsAppRecibo(mensaje, null)
+                }}
+                className={CLASE_BOTON_SECUNDARIO}
+              >
+                Enviar sin guardar
+              </button>
+              <button
+                type="button"
+                onClick={() => void alConfirmarWa()}
+                disabled={waGuardando}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                {waGuardando ? 'Guardando…' : 'Guardar y enviar'}
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
     </section>
