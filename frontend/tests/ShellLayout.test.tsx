@@ -5,6 +5,7 @@ import { ShellLayout } from '../src/features/shell/ShellLayout'
 import { AuthProvider } from '../src/features/auth/AuthContext'
 import { guardarSesion } from '../src/lib/sesion'
 import type { SesionInfo } from '../src/lib/tipos'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const JUNTA_TESORERIA: SesionInfo = {
   usuario: { id_usuario: 1, nombre_usuario: 'tesoreria' },
@@ -36,12 +37,17 @@ function guardar() {
 }
 
 function renderShell() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
   return render(
-    <MemoryRouter initialEntries={['/']}>
-      <AuthProvider>
-        <ShellLayout />
-      </AuthProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider>
+          <ShellLayout />
+        </AuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
