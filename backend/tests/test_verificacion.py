@@ -131,7 +131,7 @@ def _cobrar(cliente: TestClient, engine: Engine, ids: dict[str, int]) -> tuple[d
 def _codigo_de_recibo(
     engine: Engine, *, id_recibo: int | None = None, id_ingreso: int | None = None
 ) -> str:
-    """Código guardado en BD (el listado interno no lo expone)."""
+    """Código guardado en BD (el listado interno lo expone)."""
     with Session(engine) as db:
         consulta = select(Recibo)
         if id_recibo is not None:
@@ -150,8 +150,8 @@ def test_cobro_genera_codigo_y_la_verificacion_publica_devuelve_lo_impreso(
     resultado, headers = _cobrar(cliente, engine, ids_junta_a)
     recibo = resultado["recibo"]
 
-    # El listado interno no expone el código: vive solo en la base y en el QR.
-    assert "codigo_verificacion" not in recibo
+    # El listado interno expone el código para armar el enlace de verificación / WhatsApp.
+    assert recibo["codigo_verificacion"]
     codigo = _codigo_de_recibo(engine, id_recibo=recibo["id_recibo"])
     assert len(codigo) == 16  # secrets.token_urlsafe(12)
 

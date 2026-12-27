@@ -148,6 +148,10 @@ class ReciboSalida(BaseModel):
     anulado: bool
     motivo_anulacion: str | None
     mensualidades: list[PeriodoMonto]
+    codigo_verificacion: str | None = None
+    titular_id_persona: int | None = None
+    titular_nombre: str | None = None
+    titular_telefono: str | None = None
 
 
 class CobroResultadoSalida(BaseModel):
@@ -184,6 +188,10 @@ class ReciboFila(BaseModel):
     archivo_disponible: bool
     anulado: bool
     motivo_anulacion: str | None
+    codigo_verificacion: str | None = None
+    titular_id_persona: int | None = None
+    titular_nombre: str | None = None
+    titular_telefono: str | None = None
 
 
 class ReciboListadoSalida(BaseModel):

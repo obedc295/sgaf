@@ -50,6 +50,7 @@ export function construirMensajeWhatsAppRecibo(params: {
   nombreJunta?: string
   nombreTitular: string
   numeroRecibo: number
+  fechaEmision?: string
   monto: string | number
   detalleConcepto: string
   codigoVerificacion?: string | null
@@ -59,14 +60,21 @@ export function construirMensajeWhatsAppRecibo(params: {
   const lineas = [
     `*${junta}*`,
     'Comprobante de pago',
+    '',
     `Titular: ${params.nombreTitular}`,
     `Recibo No.: ${numeroFmt}`,
+  ]
+  if (params.fechaEmision) {
+    lineas.push(`Fecha: ${params.fechaEmision}`)
+  }
+  lineas.push(
     `Monto total: ${formatoMonto(params.monto)}`,
     `Concepto: ${params.detalleConcepto}`,
-  ]
+  )
   if (params.codigoVerificacion) {
-    lineas.push(`Verificar: https://sgaf-agua.duckdns.org/verificar/${params.codigoVerificacion}`)
+    lineas.push('', `Verificar: https://sgaf-agua.duckdns.org/verificar/${params.codigoVerificacion}`)
   }
+  lineas.push('', 'Conserve este mensaje como comprobante.')
   return lineas.join('\n')
 }
 

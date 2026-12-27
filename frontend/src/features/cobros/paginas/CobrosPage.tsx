@@ -386,6 +386,7 @@ function ListadoRecibos() {
       nombreJunta: junta?.nombre,
       nombreTitular: r.titular_nombre ?? r.nombre_pagador,
       numeroRecibo: r.numero,
+      fechaEmision: r.fecha_emision,
       monto: r.monto,
       detalleConcepto: r.concepto,
       codigoVerificacion: r.codigo_verificacion,
