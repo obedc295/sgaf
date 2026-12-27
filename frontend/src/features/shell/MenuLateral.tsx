@@ -49,13 +49,13 @@ export function MenuLateral({
       {abierto && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-30 bg-slate-900/40 md:hidden"
+          className="fixed inset-0 z-30 bg-slate-900/40 md:hidden print:hidden"
           onClick={onCerrar}
         />
       )}
       <nav
         aria-label="Menú principal"
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col border-r border-slate-200 bg-white transition-transform duration-200 md:static md:z-auto md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col border-r border-slate-200 bg-white transition-transform duration-200 md:static md:z-auto md:translate-x-0 print:hidden ${
           abierto ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
