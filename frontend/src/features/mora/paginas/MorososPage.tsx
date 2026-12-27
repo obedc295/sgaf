@@ -89,18 +89,24 @@ export function MorososPage() {
   const totalPaginas = Math.max(1, Math.ceil((data?.total ?? 0) / POR_PAGINA))
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-4 print:gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between print:border-b print:border-slate-300 print:pb-2">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Mora y estado de cuenta</h1>
+          <p className="hidden text-xs font-semibold uppercase tracking-wide text-slate-600 print:block">
+            {junta?.nombre ?? 'Junta Administradora de Agua Potable'}
+          </p>
+          <h1 className="text-2xl font-semibold text-slate-900 print:text-xl print:font-bold">
+            <span className="print:hidden">Mora y estado de cuenta</span>
+            <span className="hidden print:inline">Listado de conexiones morosas</span>
+          </h1>
           {data && (
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-slate-600 print:mt-0.5 print:text-xs print:text-slate-700">
               Moroso desde {data.umbral_meses} meses vencidos · período actual:{' '}
               {data.periodo_actual}
             </p>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap print:hidden">
           {puedeExportar && (
             <button
               type="button"
@@ -120,9 +126,11 @@ export function MorososPage() {
         </div>
       </div>
 
-      <AlertaError mensaje={errorExportar} />
+      <div className="print:hidden">
+        <AlertaError mensaje={errorExportar} />
+      </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4">
+      <section className="rounded-xl border border-slate-200 bg-white p-4 print:hidden">
         <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">
           Buscar conexión
         </h2>
@@ -183,7 +191,7 @@ export function MorososPage() {
 
       <form
         onSubmit={(e) => e.preventDefault()}
-        className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 sm:items-end lg:grid-cols-4"
+        className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 sm:items-end lg:grid-cols-4 print:hidden"
       >
         <div>
           <label htmlFor="filtro-estado" className="mb-1 block text-sm font-medium text-slate-700">
@@ -253,20 +261,20 @@ export function MorososPage() {
       </form>
 
       {data && (
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 print:grid-cols-3 print:gap-2 print:text-xs">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 print:rounded-none print:border-slate-300 print:p-2">
             <dt className="text-slate-500">Conexiones en la vista</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{data.total}</dd>
+            <dd className="mt-1 text-lg font-semibold tabular-nums text-slate-900 print:text-base">{data.total}</dd>
           </div>
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <dt className="text-amber-800">Morosas</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums text-amber-900">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 print:rounded-none print:border-slate-300 print:bg-transparent print:p-2">
+            <dt className="text-amber-800 print:text-slate-600">Morosas</dt>
+            <dd className="mt-1 text-lg font-semibold tabular-nums text-amber-900 print:text-base print:text-slate-900">
               {data.total_morosos}
             </dd>
           </div>
-          <div className="col-span-2 rounded-xl border border-teal-200 bg-teal-50 p-4 sm:col-span-1">
-            <dt className="text-teal-700">Deuda total de la vista</dt>
-            <dd className={`mt-1 text-lg font-semibold text-teal-900 ${CLASE_MONTO}`}>
+          <div className="col-span-2 rounded-xl border border-teal-200 bg-teal-50 p-4 sm:col-span-1 print:col-span-1 print:rounded-none print:border-slate-300 print:bg-transparent print:p-2">
+            <dt className="text-teal-700 print:text-slate-600">Deuda total de la vista</dt>
+            <dd className={`mt-1 text-lg font-semibold text-teal-900 print:text-base print:text-slate-900 ${CLASE_MONTO}`}>
               {formatoMonto(data.total_adeudado)}
             </dd>
           </div>
@@ -288,7 +296,7 @@ export function MorososPage() {
       )}
       {data && data.items.length > 0 && (
         <>
-          <ul className="flex flex-col gap-3 md:hidden">
+          <ul className="flex flex-col gap-3 md:hidden print:hidden">
             {data.items.map((f) => (
               <li
                 key={f.id_pegue}
@@ -326,46 +334,46 @@ export function MorososPage() {
             ))}
           </ul>
 
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
-            <table className="w-full text-left text-sm">
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block print:block print:overflow-visible print:rounded-none print:border-0 print:bg-transparent">
+            <table className="w-full text-left text-sm print:border-collapse print:text-xs">
               <caption className="sr-only">
                 Conexiones con deuda ordenadas de mayor a menor monto adeudado
               </caption>
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500 print:border-slate-400 print:bg-transparent print:text-slate-800">
                 <tr>
-                  <th className="px-4 py-3">Clave</th>
-                  <th className="px-4 py-3">Titular</th>
-                  <th className="px-4 py-3">Teléfono</th>
-                  <th className="px-4 py-3">Lugar</th>
-                  <th className="px-4 py-3">Estado</th>
-                  <th className="px-4 py-3 text-right">Meses vencidos</th>
-                  <th className="px-4 py-3 text-right">Monto adeudado</th>
-                  <th className="px-4 py-3 text-right">Acción</th>
+                  <th className="px-4 py-3 print:px-2 print:py-1.5">Clave</th>
+                  <th className="px-4 py-3 print:px-2 print:py-1.5">Titular</th>
+                  <th className="px-4 py-3 print:px-2 print:py-1.5">Teléfono</th>
+                  <th className="px-4 py-3 print:px-2 print:py-1.5">Lugar</th>
+                  <th className="px-4 py-3 print:px-2 print:py-1.5">Estado</th>
+                  <th className="px-4 py-3 text-right print:px-2 print:py-1.5">Meses vencidos</th>
+                  <th className="px-4 py-3 text-right print:px-2 print:py-1.5">Monto adeudado</th>
+                  <th className="px-4 py-3 text-right print:hidden">Acción</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 print:divide-slate-300">
                 {data.items.map((f) => (
-                  <tr key={f.id_pegue} className="align-top hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-slate-600">
+                  <tr key={f.id_pegue} className="align-top hover:bg-slate-50/70 break-inside-avoid print:hover:bg-transparent">
+                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-slate-600 print:px-2 print:py-1.5">
                       {f.clave ?? '—'}
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                    <td className="px-4 py-3 font-medium text-slate-900 print:px-2 print:py-1.5">
                       {f.titular?.nombre_completo ?? 'Sin titular'}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">
+                    <td className="px-4 py-3 whitespace-nowrap text-slate-600 print:px-2 print:py-1.5">
                       {f.titular?.telefono ?? '—'}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">{f.ubicacion ?? 'Sin lugar'}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 text-slate-600 print:px-2 print:py-1.5">{f.ubicacion ?? 'Sin lugar'}</td>
+                    <td className="px-4 py-3 print:px-2 print:py-1.5">
                       <EtiquetaMora estado={f.estado} />
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-700">
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-700 print:px-2 print:py-1.5">
                       {f.meses_vencidos}
                     </td>
-                    <td className={`px-4 py-3 text-right font-semibold text-slate-900 ${CLASE_MONTO}`}>
+                    <td className={`px-4 py-3 text-right font-semibold text-slate-900 print:px-2 print:py-1.5 ${CLASE_MONTO}`}>
                       {formatoMonto(f.monto_adeudado)}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right print:hidden">
                       <Link
                         to={`/mora/estado/${f.id_pegue}`}
                         className="whitespace-nowrap font-medium text-teal-700 hover:underline"
@@ -382,7 +390,7 @@ export function MorososPage() {
       )}
 
       {data && data.total > POR_PAGINA && (
-        <nav aria-label="Paginación" className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+        <nav aria-label="Paginación" className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600 print:hidden">
           <button
             type="button"
             className={CLASE_BOTON_SECUNDARIO}

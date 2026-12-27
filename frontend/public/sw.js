@@ -1,5 +1,5 @@
 /* D-032: solo-shell. Cachea el armazón y estáticos; la API siempre va a red. */
-const CACHE = 'sgaf-shell-v1'
+const CACHE = 'sgaf-shell-v2'
 const ESTATICOS = [
   '/',
   '/index.html',
@@ -35,9 +35,25 @@ self.addEventListener('fetch', (evento) => {
   const url = new URL(peticion.url)
   if (url.origin !== self.location.origin) return
 
-  // La API nunca se cachea: los datos siempre son frescos (y evita
-  // servir cobros/egresos obsoletos desde la caché).
+  // La API nunca se cachea en el SW: los datos de lectura se persisten en
+  // TanStack Query (aislados por junta) y las escrituras requieren red.
   if (url.pathname.startsWith('/api/')) return
+
+  // Navegación SPA: network-first con respaldo a /index.html sin conexión.
+  if (peticion.mode === 'navigate') {
+    evento.respondWith(
+      fetch(peticion)
+        .then((respuesta) => {
+          if (respuesta.ok) {
+            const clon = respuesta.clone()
+            caches.open(CACHE).then((cache) => cache.put('/index.html', clon))
+          }
+          return respuesta
+        })
+        .catch(() => caches.match('/index.html').then((c) => c || caches.match('/'))),
+    )
+    return
+  }
 
   // Stale-while-revalidate para estáticos: responde caché si hay y
   // actualiza en segundo plano.

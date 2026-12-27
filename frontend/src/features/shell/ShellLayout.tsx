@@ -1,9 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/AuthContext'
 import { EstadoCarga } from '../comun/estados'
 import { MenuLateral } from './MenuLateral'
 import { IconoGota, IconoMenu, IconoSalir, IconoUsuario } from '../../components/iconos'
+import { suscribirCacheLectura } from '../../lib/cacheOffline'
+
+function useEnLinea(): boolean {
+  const [enLinea, setEnLinea] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  )
+
+  useEffect(() => {
+    const marcarEnLinea = () => setEnLinea(true)
+    const marcarSinConexion = () => setEnLinea(false)
+    window.addEventListener('online', marcarEnLinea)
+    window.addEventListener('offline', marcarSinConexion)
+    return () => {
+      window.removeEventListener('online', marcarEnLinea)
+      window.removeEventListener('offline', marcarSinConexion)
+    }
+  }, [])
+
+  return enLinea
+}
 
 /**
  * Armazón de la aplicación: encabezado con contexto de junta (D-030),
@@ -14,6 +35,14 @@ export function ShellLayout() {
   const { sesion, junta, cargando, salir, cambioPasswordPendiente } = useAuth()
   const [menuAbierto, setMenuAbierto] = useState(false)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const enLinea = useEnLinea()
+  const juntaId = junta?.junta_id
+
+  useEffect(() => {
+    if (!juntaId) return
+    return suscribirCacheLectura(queryClient, juntaId)
+  }, [queryClient, juntaId])
 
   if (!sesion) return <Navigate to="/login" replace />
   if (cambioPasswordPendiente) return <Navigate to="/cambiar-password" replace />
@@ -26,15 +55,15 @@ export function ShellLayout() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-50">
+    <div className="flex min-h-dvh flex-col bg-slate-50 print:min-h-0 print:bg-white">
       <a
         href="#contenido"
-        className="sr-only rounded-lg bg-teal-700 px-3 py-2 text-sm text-white focus:not-sr-only focus:absolute focus:left-2 focus:top-2"
+        className="sr-only rounded-lg bg-teal-700 px-3 py-2 text-sm text-white focus:not-sr-only focus:absolute focus:left-2 focus:top-2 print:hidden"
       >
         Saltar al contenido
       </a>
 
-      <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-4">
+      <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-4 print:hidden">
         <button
           type="button"
           aria-label="Abrir menú"
@@ -90,14 +119,23 @@ export function ShellLayout() {
         </button>
       </header>
 
-      <div className="flex flex-1">
+      {!enLinea && (
+        <output
+          aria-live="polite"
+          className="block border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-900 print:hidden"
+        >
+          Sin conexión (mostrando datos guardados)
+        </output>
+      )}
+
+      <div className="flex flex-1 print:block">
         <MenuLateral
           permisos={junta.permisos}
           abierto={menuAbierto}
           onCerrar={() => setMenuAbierto(false)}
         />
-        <main id="contenido" className="min-w-0 flex-1 px-4 py-6 md:px-8">
-          <div className="mx-auto max-w-6xl">
+        <main id="contenido" className="min-w-0 flex-1 px-4 py-6 md:px-8 print:px-0 print:py-0">
+          <div className="mx-auto max-w-6xl print:max-w-none">
             <Outlet />
           </div>
         </main>

@@ -34,6 +34,15 @@ export function formatoPeriodo(anio: number, mes: number): string {
   return `${nombreMes(mes)} de ${anio}`
 }
 
+/** Convierte una fecha ISO (`YYYY-MM-DD` o con hora) a formato `DD/MM/YYYY`. */
+export function formatoFechaDMY(fecha: string): string {
+  const parte = fecha.slice(0, 10)
+  const coincidencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(parte)
+  if (!coincidencia) return fecha
+  const [, anio, mes, dia] = coincidencia
+  return `${dia}/${mes}/${anio}`
+}
+
 /**
  * Normaliza un número telefónico de Honduras para enlaces de WhatsApp:
  * elimina espacios, guiones y caracteres no numéricos, y antepone `504`

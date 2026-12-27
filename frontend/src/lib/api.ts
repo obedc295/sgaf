@@ -27,6 +27,17 @@ interface OpcionesApi {
  */
 export async function api<T>(ruta: string, opciones: OpcionesApi = {}): Promise<T> {
   const { metodo = 'GET', cuerpo, token } = opciones
+  if (
+    metodo !== 'GET' &&
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false
+  ) {
+    throw new ErrorApi(
+      0,
+      'Sin conexión a internet. No se puede realizar esta operación hasta recuperar la red.',
+    )
+  }
+
   const sesion = leerSesion()
   const encabezados: Record<string, string> = {}
   if (cuerpo !== undefined) encabezados['Content-Type'] = 'application/json'
