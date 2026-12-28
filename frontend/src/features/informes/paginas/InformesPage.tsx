@@ -4,14 +4,15 @@ import { EstadoCarga, EstadoError, EstadoVacio } from '../../comun/estados'
 import { AlertaError } from '../../abonados/componentes/AlertaError'
 import { puede } from '../../../lib/permisos'
 import { ErrorApi } from '../../../lib/api'
-import { formatoMonto, nombreMes } from '../../cobros/utilidades'
+import { formatoFechaDMY, formatoMonto, nombreMes } from '../../cobros/utilidades'
 import {
   useConciliaciones,
   useCrearConciliacion,
   useInformeFinanciero,
   usePreviewConciliacion,
+  useReporteRegularizaciones,
 } from '../hooks'
-import type { InformeFinanciero, TotalConcepto } from '../tipos'
+import type { FiltrosRegularizaciones, InformeFinanciero, TotalConcepto } from '../tipos'
 import {
   CLASE_BOTON_PRIMARIO,
   CLASE_BOTON_SECUNDARIO,
@@ -170,7 +171,173 @@ export function InformesPage() {
         onError={setError}
         onAviso={setAviso}
       />
+
+      <SeccionRegularizaciones />
     </div>
+  )
+}
+
+function SeccionRegularizaciones() {
+  const [estado, setEstado] = useState<'' | 'ACTIVA' | 'ANULADA'>('')
+  const [fechaDesde, setFechaDesde] = useState('')
+  const [fechaHasta, setFechaHasta] = useState('')
+
+  const filtros: FiltrosRegularizaciones = {
+    estado: estado || undefined,
+    fecha_desde: fechaDesde || undefined,
+    fecha_hasta: fechaHasta || undefined,
+  }
+  const { data, isPending, isError, refetch } = useReporteRegularizaciones(filtros)
+
+  return (
+    <section
+      aria-label="Regularizaciones históricas"
+      className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 className="text-lg font-semibold text-slate-900">
+          Regularizaciones históricas (sin movimiento de caja)
+        </h2>
+        <p className="text-sm text-slate-600">
+          Consulta consolidada de meses cubiertos con recibos físicos anteriores. No suman al
+          saldo ni al Control de Ingresos y Egresos.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div>
+          <label htmlFor="reg-rep-estado" className="mb-1 block text-sm font-medium text-slate-700">
+            Estado
+          </label>
+          <select
+            id="reg-rep-estado"
+            value={estado}
+            onChange={(e) => setEstado(e.target.value as '' | 'ACTIVA' | 'ANULADA')}
+            className={CLASE_INPUT}
+          >
+            <option value="">Todas</option>
+            <option value="ACTIVA">Activas</option>
+            <option value="ANULADA">Anuladas</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="reg-rep-desde" className="mb-1 block text-sm font-medium text-slate-700">
+            Fecha doc. desde
+          </label>
+          <input
+            id="reg-rep-desde"
+            type="date"
+            value={fechaDesde}
+            onChange={(e) => setFechaDesde(e.target.value)}
+            className={CLASE_INPUT}
+          />
+        </div>
+        <div>
+          <label htmlFor="reg-rep-hasta" className="mb-1 block text-sm font-medium text-slate-700">
+            Fecha doc. hasta
+          </label>
+          <input
+            id="reg-rep-hasta"
+            type="date"
+            value={fechaHasta}
+            onChange={(e) => setFechaHasta(e.target.value)}
+            className={CLASE_INPUT}
+          />
+        </div>
+      </div>
+
+      {isPending && <EstadoCarga texto="Cargando regularizaciones…" />}
+      {isError && (
+        <EstadoError
+          mensaje="No se pudo cargar el reporte de regularizaciones."
+          onReintentar={() => void refetch()}
+        />
+      )}
+
+      {data && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Tarjeta titulo="Registros activos" valor={String(data.total_activos)} acento="teal" />
+            <Tarjeta titulo="Meses cubiertos (activos)" valor={String(data.total_meses_cubiertos)} />
+            <Tarjeta
+              titulo="Monto estimado cubierto"
+              valor={formatoMonto(data.monto_estimado_total)}
+            />
+          </div>
+
+          {data.items.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              No hay regularizaciones registradas para los filtros seleccionados.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2">Conexión</th>
+                    <th className="px-3 py-2">Período</th>
+                    <th className="px-3 py-2 text-center">Meses</th>
+                    <th className="px-3 py-2 text-right">Monto est.</th>
+                    <th className="px-3 py-2">Referencia / Fecha</th>
+                    <th className="px-3 py-2">Estado</th>
+                    <th className="px-3 py-2">Motivo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.items.map((r) => {
+                    const anulada = r.estado === 'ANULADA'
+                    return (
+                      <tr key={r.id} className={anulada ? 'bg-red-50/40' : undefined}>
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          <span className="font-mono text-xs text-slate-500">#{r.id_pegue}</span>
+                          {r.titular_nombre && (
+                            <p className="text-xs font-medium text-slate-800">{r.titular_nombre}</p>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-slate-800">
+                          {r.periodo_desde} → {r.periodo_hasta}
+                        </td>
+                        <td className="px-3 py-2 text-center text-slate-700">
+                          {r.meses_cubiertos}
+                        </td>
+                        <td className={`px-3 py-2 text-right text-slate-800 ${CLASE_MONTO}`}>
+                          {formatoMonto(r.monto_estimado)}
+                        </td>
+                        <td className="px-3 py-2 text-xs whitespace-nowrap text-slate-700">
+                          <div>{r.referencia_documento}</div>
+                          <div className="text-slate-500">
+                            {formatoFechaDMY(r.fecha_documento)}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${
+                              anulada
+                                ? 'border border-red-200 bg-red-50 text-red-700'
+                                : 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                            }`}
+                          >
+                            {anulada ? 'Anulada' : 'Activa'}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-xs text-slate-600">
+                          <div>{r.motivo}</div>
+                          {anulada && r.motivo_anulacion && (
+                            <div className="mt-1 text-red-700">
+                              Anulación: {r.motivo_anulacion}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   )
 }
 

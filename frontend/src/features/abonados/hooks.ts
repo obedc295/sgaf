@@ -5,13 +5,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as apiPadron from './api'
-import type { FiltrosPadron } from './tipos'
+import type { FiltrosPadron, RegularizacionHistoricaEntrada } from './tipos'
 
 export const clavesPadron = {
   abonados: (filtros: FiltrosPadron) => ['abonados', filtros] as const,
   abonado: (id: number) => ['abonado', id] as const,
   conexiones: (filtros: FiltrosPadron) => ['conexiones', filtros] as const,
   conexion: (id: number) => ['conexion', id] as const,
+  regularizaciones: (id: number) => ['regularizaciones', id] as const,
   lugares: ['lugares'] as const,
   estados: ['estados-conexion'] as const,
   personas: (q: string) => ['personas', q] as const,
@@ -45,6 +46,14 @@ export function useConexion(idPegue: number) {
   return useQuery({
     queryKey: clavesPadron.conexion(idPegue),
     queryFn: () => apiPadron.verConexion(idPegue),
+    enabled: Number.isFinite(idPegue),
+  })
+}
+
+export function useRegularizaciones(idPegue: number) {
+  return useQuery({
+    queryKey: clavesPadron.regularizaciones(idPegue),
+    queryFn: () => apiPadron.listarRegularizaciones(idPegue),
     enabled: Number.isFinite(idPegue),
   })
 }
@@ -146,5 +155,37 @@ export function useCrearLugar() {
   return useMutation({
     mutationFn: apiPadron.crearLugar,
     onSuccess: refrescar,
+  })
+}
+
+export function useCrearRegularizacion(idPegue: number) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: (datos: RegularizacionHistoricaEntrada) =>
+      apiPadron.crearRegularizacion(idPegue, datos),
+    onSuccess: () => {
+      void cliente.invalidateQueries({ queryKey: clavesPadron.conexion(idPegue) })
+      void cliente.invalidateQueries({ queryKey: clavesPadron.regularizaciones(idPegue) })
+      void cliente.invalidateQueries({ queryKey: ['morosos'] })
+      void cliente.invalidateQueries({ queryKey: ['estado-cuenta'] })
+      void cliente.invalidateQueries({ queryKey: ['conexiones-estado'] })
+      void cliente.invalidateQueries({ queryKey: ['regularizaciones-reporte'] })
+    },
+  })
+}
+
+export function useAnularRegularizacion(idPegue: number) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ idRegularizacion, motivo }: { idRegularizacion: number; motivo: string }) =>
+      apiPadron.anularRegularizacion(idPegue, idRegularizacion, motivo),
+    onSuccess: () => {
+      void cliente.invalidateQueries({ queryKey: clavesPadron.conexion(idPegue) })
+      void cliente.invalidateQueries({ queryKey: clavesPadron.regularizaciones(idPegue) })
+      void cliente.invalidateQueries({ queryKey: ['morosos'] })
+      void cliente.invalidateQueries({ queryKey: ['estado-cuenta'] })
+      void cliente.invalidateQueries({ queryKey: ['conexiones-estado'] })
+      void cliente.invalidateQueries({ queryKey: ['regularizaciones-reporte'] })
+    },
   })
 }

@@ -42,6 +42,7 @@ TABLAS_ESPERADAS = {
     "titularidades",
     "usuarios",
     "usuarios_juntas",
+    "regularizaciones_historicas",
 }
 
 # Excepciones justificadas (D-025): catálogos globales, juntas y cuenta global.

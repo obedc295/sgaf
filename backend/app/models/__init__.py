@@ -2,7 +2,7 @@
 
 from app.models.audit import Auditoria
 from app.models.base import Base
-from app.models.billing import Ingreso, Mensualidad, Recibo
+from app.models.billing import Ingreso, Mensualidad, Recibo, RegularizacionHistorica
 from app.models.catalogs import Concepto, EstadoPegue, TipoComprobante, TipoDocumento
 from app.models.documents import Documento
 from app.models.expenses import ComprobanteEgreso, Egreso
@@ -39,6 +39,7 @@ __all__ = [
     "Pegue",
     "Persona",
     "Recibo",
+    "RegularizacionHistorica",
     "Rol",
     "RolPermiso",
     "Sesion",

@@ -13,12 +13,12 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, literal, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import registrar_auditoria
-from app.models import Mensualidad, Pegue
+from app.models import Mensualidad, Pegue, RegularizacionHistorica
 from app.schemas.cobros import (
     GeneracionPreviewSalida,
     GeneracionSalida,
@@ -39,13 +39,30 @@ def monto_de(tarifa: Tarifa, num_personas: int) -> Decimal:
 def pendientes(
     db: Session, junta_id: int, id_pegue: int, *, bloquear: bool = False
 ) -> list[Mensualidad]:
-    """Mensualidades sin pago de la conexión, de la más antigua a la reciente."""
+    """Mensualidades sin pago ni regularización histórica, de la más antigua a la reciente."""
+    periodo_m = func.concat(
+        func.lpad(cast(Mensualidad.anio, String), 4, "0"),
+        "-",
+        func.lpad(cast(Mensualidad.mes, String), 2, "0"),
+    )
+    regularizada = (
+        select(literal(1))
+        .where(
+            RegularizacionHistorica.junta_id == junta_id,
+            RegularizacionHistorica.id_pegue == Mensualidad.id_pegue,
+            RegularizacionHistorica.estado == "ACTIVA",
+            RegularizacionHistorica.periodo_desde <= periodo_m,
+            RegularizacionHistorica.periodo_hasta >= periodo_m,
+        )
+        .exists()
+    )
     consulta = (
         select(Mensualidad)
         .where(
             Mensualidad.junta_id == junta_id,
             Mensualidad.id_pegue == id_pegue,
             Mensualidad.id_ingreso.is_(None),
+            ~regularizada,
         )
         .order_by(Mensualidad.anio, Mensualidad.mes)
     )

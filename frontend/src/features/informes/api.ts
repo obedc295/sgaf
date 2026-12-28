@@ -12,7 +12,9 @@ import type {
   ConciliacionListado,
   ConciliacionPreview,
   DatosConciliacion,
+  FiltrosRegularizaciones,
   InformeFinanciero,
+  RegularizacionesReporte,
   ResumenInicio,
 } from './tipos'
 
@@ -83,4 +85,19 @@ export function listarConciliaciones(): Promise<ConciliacionListado> {
 
 export function crearConciliacion(datos: DatosConciliacion): Promise<Conciliacion> {
   return api<Conciliacion>('/api/v1/conciliaciones', { metodo: 'POST', cuerpo: datos })
+}
+
+// ---------------------------------------------- regularizaciones históricas
+
+export function listarReporteRegularizaciones(
+  filtros: FiltrosRegularizaciones = {},
+): Promise<RegularizacionesReporte> {
+  const p = new URLSearchParams()
+  if (filtros.estado) p.set('estado', filtros.estado)
+  if (filtros.fecha_desde) p.set('fecha_desde', filtros.fecha_desde)
+  if (filtros.fecha_hasta) p.set('fecha_hasta', filtros.fecha_hasta)
+  const texto = p.toString()
+  return api<RegularizacionesReporte>(
+    `/api/v1/contabilidad/regularizaciones${texto ? `?${texto}` : ''}`,
+  )
 }

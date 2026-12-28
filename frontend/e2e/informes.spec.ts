@@ -60,6 +60,6 @@ test.describe('informes y exportaciones (Fase 10)', () => {
     await expect(page.getByText(/Conciliación registrada: diferencia/)).toBeVisible()
 
     // El historial confirma que la fila quedó guardada.
-    await expect(page.getByRole('table')).toBeVisible()
+    await expect(page.getByRole('table', { name: 'Historial de conciliaciones' })).toBeVisible()
   })
 })

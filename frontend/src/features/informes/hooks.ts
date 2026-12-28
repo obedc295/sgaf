@@ -7,12 +7,15 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as apiInformes from './api'
+import type { FiltrosRegularizaciones } from './tipos'
 
 export const clavesInformes = {
   resumen: ['informe-resumen'] as const,
   financiero: (anio: number, mes: number) => ['informe-financiero', anio, mes] as const,
   conciliaciones: ['conciliaciones'] as const,
   conciliacionPreview: ['conciliacion-preview'] as const,
+  regularizacionesReporte: (filtros: FiltrosRegularizaciones) =>
+    ['regularizaciones-reporte', filtros] as const,
 }
 
 export function useResumenInicio() {
@@ -52,5 +55,12 @@ export function useCrearConciliacion() {
       void cliente.invalidateQueries({ queryKey: clavesInformes.conciliaciones })
       void cliente.invalidateQueries({ queryKey: clavesInformes.conciliacionPreview })
     },
+  })
+}
+
+export function useReporteRegularizaciones(filtros: FiltrosRegularizaciones) {
+  return useQuery({
+    queryKey: clavesInformes.regularizacionesReporte(filtros),
+    queryFn: () => apiInformes.listarReporteRegularizaciones(filtros),
   })
 }
