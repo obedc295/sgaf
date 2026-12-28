@@ -17,6 +17,7 @@ import {
 } from '../../components/iconos'
 import type { ResumenInicio } from '../informes/tipos'
 
+
 // Fecha del día calculada una vez al cargar (evita llamadas impuras en render).
 const FECHA_LARGA = new Date().toLocaleDateString('es-HN', {
   weekday: 'long',
@@ -150,18 +151,16 @@ function Tablero({ resumen, permisos }: { resumen: ResumenInicio; permisos: read
         <Kpi
           etiqueta={`Ingresos de ${periodo}`}
           valor={formatoMonto(ingresos.vigentes_monto)}
-          detalle={`${ingresos.vigentes_cantidad} ${
-            ingresos.vigentes_cantidad === 1 ? 'movimiento' : 'movimientos'
-          }`}
+          detalle={`${ingresos.vigentes_cantidad} ${ingresos.vigentes_cantidad === 1 ? 'movimiento' : 'movimientos'
+            }`}
           tono="teal"
           icono={<IconoCobros className="size-5" aria-hidden="true" />}
         />
         <Kpi
           etiqueta={`Egresos de ${periodo}`}
           valor={formatoMonto(egresos.vigentes_monto)}
-          detalle={`${egresos.vigentes_cantidad} ${
-            egresos.vigentes_cantidad === 1 ? 'movimiento' : 'movimientos'
-          }`}
+          detalle={`${egresos.vigentes_cantidad} ${egresos.vigentes_cantidad === 1 ? 'movimiento' : 'movimientos'
+            }`}
           tono="slate"
           icono={<IconoEgresos className="size-5" aria-hidden="true" />}
         />
@@ -170,12 +169,13 @@ function Tablero({ resumen, permisos }: { resumen: ResumenInicio; permisos: read
           valor={formatoMonto(abonados.monto_adeudado)}
           detalle={
             abonados.moroso > 0
-              ? `${abonados.moroso} ${abonados.moroso === 1 ? 'moroso' : 'morosos'}${
-                  abonados.cortada > 0 ? ` · ${abonados.cortada} cortadas` : ''
-                }`
+              ? `${abonados.moroso} ${abonados.moroso === 1 ? 'moroso' : 'morosos'}${abonados.cortada > 0 ? ` · ${abonados.cortada} cortadas` : ''
+              }`
               : abonados.cortada > 0
                 ? `${abonados.cortada} ${abonados.cortada === 1 ? 'cortada' : 'cortadas'}`
-                : 'Sin deuda de mora'
+                : deuda > 0
+                  ? 'Con deuda reciente'
+                  : 'Sin deuda'
           }
           tono="ambar"
           icono={<IconoMora className="size-5" aria-hidden="true" />}
@@ -200,24 +200,28 @@ function Tablero({ resumen, permisos }: { resumen: ResumenInicio; permisos: read
               <IconoMora className="size-5 text-amber-700" aria-hidden="true" />
             </span>
             <p className="min-w-0 flex-1 text-sm text-amber-900">
-              {abonados.moroso > 0 && (
+              {deuda > 0 ? (
                 <>
-                  <strong className="font-semibold">{abonados.moroso}</strong>{' '}
-                  {abonados.moroso === 1 ? 'conexión debe' : 'conexiones deben'}{' '}
+                  Deuda total acumulada:{' '}
                   <strong className="whitespace-nowrap font-semibold tabular-nums">
                     {formatoMonto(deuda)}
                   </strong>
+                  {abonados.moroso > 0 && (
+                    <>
+                      {' '}
+                      ({abonados.moroso} {abonados.moroso === 1 ? 'morosa' : 'morosas'})
+                    </>
+                  )}
                   {abonados.cortada > 0 && (
                     <>
                       {' '}
-                      y <strong className="font-semibold">{abonados.cortada}</strong>{' '}
-                      {abonados.cortada === 1 ? 'está cortada' : 'están cortadas'}
+                      · <strong className="font-semibold">{abonados.cortada}</strong>{' '}
+                      {abonados.cortada === 1 ? 'cortada' : 'cortadas'}
                     </>
                   )}
                   .
                 </>
-              )}
-              {abonados.moroso === 0 && abonados.cortada > 0 && (
+              ) : (
                 <>
                   <strong className="font-semibold">{abonados.cortada}</strong>{' '}
                   {abonados.cortada === 1 ? 'conexión está cortada' : 'conexiones están cortadas'}.
