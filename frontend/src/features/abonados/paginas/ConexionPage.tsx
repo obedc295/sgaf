@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useConexion } from '../hooks'
+import { useConexion, useRegularizaciones } from '../hooks'
 import { EstadoCarga, EstadoError } from '../../comun/estados'
 import { Modal } from '../componentes/Modal'
 import { EtiquetaEstadoConexion } from '../componentes/Etiquetas'
 import { formatoFechaDMY, formatoMonto } from '../../cobros/utilidades'
 import { FormConexionEdicion } from '../formularios/FormConexion'
+import { FormRegularizacion } from '../formularios/FormRegularizacion'
 import { FormCorte, FormReconexion, FormTitular } from '../formularios/FormTitularCorte'
 import { useAuth } from '../../auth/AuthContext'
 import { puede } from '../../../lib/permisos'
 import { CLASE_BOTON_PRIMARIO, CLASE_BOTON_SECUNDARIO, CLASE_MONTO } from '../componentes/campos'
 
-type Accion = 'titular' | 'corte' | 'reconexion' | 'edicion' | null
+type Accion = 'titular' | 'corte' | 'reconexion' | 'edicion' | 'regularizacion' | null
 
 /**
  * Ficha de la conexión (CU-02): resumen, saldo, titular vigente e historial,
@@ -25,8 +26,11 @@ export function ConexionPage() {
   const permisos = junta?.permisos ?? []
   const puedeGestionar = puede(permisos, 'gestionar_datos_maestros')
   const puedeCortes = puede(permisos, 'gestionar_titularidades_cortes')
+  const puedeRegularizar =
+    puede(permisos, 'registrar_cobros') || puede(permisos, 'gestionar_datos_maestros')
 
   const { data, isPending, isError, refetch } = useConexion(idPegue)
+  const { data: regularizaciones = [] } = useRegularizaciones(idPegue)
   const [accion, setAccion] = useState<Accion>(null)
 
   if (isPending) return <EstadoCarga texto="Cargando conexión…" />
@@ -74,7 +78,7 @@ export function ConexionPage() {
             </h1>
           </div>
         </div>
-        <div className="flex items-center gap-2 sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:w-auto">
           {puedeGestionar && (
             <button
               type="button"
@@ -90,6 +94,15 @@ export function ConexionPage() {
           >
             Estado de cuenta
           </Link>
+          {puedeRegularizar && (
+            <button
+              type="button"
+              onClick={() => setAccion('regularizacion')}
+              className="inline-flex min-h-[40px] w-full items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:w-auto"
+            >
+              Regularizar histórico
+            </button>
+          )}
         </div>
       </div>
 
@@ -299,6 +312,32 @@ export function ConexionPage() {
         )}
       </section>
 
+      {regularizaciones.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4">
+          <h2 className="mb-3 text-sm font-semibold uppercase text-slate-500">
+            Regularizaciones históricas
+          </h2>
+          <ul className="flex flex-col gap-2 text-sm">
+            {regularizaciones.map((reg) => (
+              <li
+                key={reg.id}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold text-slate-900">
+                    {reg.periodo_desde} → {reg.periodo_hasta}
+                  </span>
+                  <span className="text-xs text-slate-600">
+                    Recibo: {reg.referencia_documento} · {formatoFechaDMY(reg.fecha_documento)}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-600">{reg.motivo}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {accion === 'titular' && (
         <Modal titulo="Cambiar titular" onCerrar={() => setAccion(null)}>
           <FormTitular
@@ -334,6 +373,12 @@ export function ConexionPage() {
       {accion === 'edicion' && (
         <Modal titulo="Editar conexión" onCerrar={() => setAccion(null)}>
           <FormConexionEdicion conexion={pegue} onExito={() => setAccion(null)} />
+        </Modal>
+      )}
+
+      {accion === 'regularizacion' && (
+        <Modal titulo="Regularizar histórico" onCerrar={() => setAccion(null)}>
+          <FormRegularizacion idPegue={pegue.id_pegue} onExito={() => setAccion(null)} />
         </Modal>
       )}
     </div>

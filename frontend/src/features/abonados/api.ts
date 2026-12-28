@@ -13,6 +13,8 @@ import type {
   ListadoConexiones,
   Lugar,
   PersonaListado,
+  RegularizacionHistorica,
+  RegularizacionHistoricaEntrada,
 } from './tipos'
 
 function consulta(filtros: FiltrosPadron): string {
@@ -105,4 +107,18 @@ export function listarEstadosConexion(): Promise<EstadoConexion[]> {
 export function buscarPersonas(q: string): Promise<PersonaListado> {
   const p = q ? `?q=${encodeURIComponent(q)}` : ''
   return api<PersonaListado>(`/api/v1/personas${p}`)
+}
+
+export function listarRegularizaciones(idPegue: number): Promise<RegularizacionHistorica[]> {
+  return api<RegularizacionHistorica[]>(`/api/v1/conexiones/${idPegue}/regularizaciones`)
+}
+
+export function crearRegularizacion(
+  idPegue: number,
+  datos: RegularizacionHistoricaEntrada,
+): Promise<RegularizacionHistorica> {
+  return api<RegularizacionHistorica>(`/api/v1/conexiones/${idPegue}/regularizaciones`, {
+    metodo: 'POST',
+    cuerpo: datos,
+  })
 }

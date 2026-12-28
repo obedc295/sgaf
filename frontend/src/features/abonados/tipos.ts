@@ -116,3 +116,23 @@ export interface EstadoConexion {
   id_estado_pegue: number
   nombre: string
 }
+
+export interface RegularizacionHistorica {
+  id: number
+  id_pegue: number
+  periodo_desde: string
+  periodo_hasta: string
+  referencia_documento: string
+  fecha_documento: string
+  motivo: string
+  creado_por: number
+  creado_en: string
+}
+
+export interface RegularizacionHistoricaEntrada {
+  periodo_desde: string
+  periodo_hasta: string
+  referencia_documento: string
+  fecha_documento: string
+  motivo: string
+}
