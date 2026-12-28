@@ -143,3 +143,59 @@ class Mensualidad(Base):
     creado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class RegularizacionHistorica(Base):
+    """Regularización histórica de mensualidades sin movimiento de caja.
+
+    Permite marcar meses atrasados como cubiertos cuando el abonado presenta
+    recibo(s) físico(s) de una administración anterior, sin alterar
+    `fecha_instalacion` ni generar ingresos en caja ni en el Control mensual.
+    """
+
+    __tablename__ = "regularizaciones_historicas"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["id_pegue", "junta_id"],
+            ["pegues.id_pegue", "pegues.junta_id"],
+            name="fk_regularizaciones_historicas_id_pegue_pegues",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["creado_por", "junta_id"],
+            ["usuarios_juntas.id_usuario", "usuarios_juntas.junta_id"],
+            name="fk_regularizaciones_historicas_creado_por_usuarios_juntas",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "periodo_desde ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'",
+            name="periodo_desde_formato",
+        ),
+        CheckConstraint(
+            "periodo_hasta ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'",
+            name="periodo_hasta_formato",
+        ),
+        CheckConstraint(
+            "periodo_desde <= periodo_hasta",
+            name="periodo_rango_valido",
+        ),
+        CheckConstraint(
+            "char_length(trim(motivo)) >= 10",
+            name="motivo_minimo",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    junta_id: Mapped[int] = mapped_column(
+        ForeignKey("juntas.id_junta", ondelete="RESTRICT"), nullable=False
+    )
+    id_pegue: Mapped[int] = mapped_column(Integer, nullable=False)
+    periodo_desde: Mapped[str] = mapped_column(String(7), nullable=False)
+    periodo_hasta: Mapped[str] = mapped_column(String(7), nullable=False)
+    referencia_documento: Mapped[str] = mapped_column(String(100), nullable=False)
+    fecha_documento: Mapped[date] = mapped_column(Date, nullable=False)
+    motivo: Mapped[str] = mapped_column(Text, nullable=False)
+    creado_por: Mapped[int] = mapped_column(Integer, nullable=False)
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

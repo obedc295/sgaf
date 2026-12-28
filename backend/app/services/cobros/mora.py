@@ -21,7 +21,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import String, and_, case, cast, func, literal, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Subquery
 
@@ -33,6 +33,7 @@ from app.models import (
     Pegue,
     Persona,
     Recibo,
+    RegularizacionHistorica,
     TareaConexion,
     Titularidad,
 )
@@ -106,6 +107,21 @@ def _consulta_deuda(junta_id: int, hoy: date) -> Subquery:
         Mensualidad.anio < hoy.year,
         and_(Mensualidad.anio == hoy.year, Mensualidad.mes < hoy.month),
     )
+    periodo_m = func.concat(
+        func.lpad(cast(Mensualidad.anio, String), 4, "0"),
+        "-",
+        func.lpad(cast(Mensualidad.mes, String), 2, "0"),
+    )
+    regularizada = (
+        select(literal(1))
+        .where(
+            RegularizacionHistorica.junta_id == junta_id,
+            RegularizacionHistorica.id_pegue == Mensualidad.id_pegue,
+            RegularizacionHistorica.periodo_desde <= periodo_m,
+            RegularizacionHistorica.periodo_hasta >= periodo_m,
+        )
+        .exists()
+    )
     return (
         select(
             Mensualidad.id_pegue.label("id_pegue"),
@@ -115,6 +131,7 @@ def _consulta_deuda(junta_id: int, hoy: date) -> Subquery:
         .where(
             Mensualidad.junta_id == junta_id,
             Mensualidad.id_ingreso.is_(None),
+            ~regularizada,
         )
         .group_by(Mensualidad.id_pegue)
         .subquery()
@@ -264,17 +281,61 @@ def estado_cuenta(db: Session, junta_id: int, id_pegue: int, anio: int) -> Estad
         .order_by(Mensualidad.mes)
     ).all()
 
+    regularizaciones = (
+        db.execute(
+            select(RegularizacionHistorica)
+            .where(
+                RegularizacionHistorica.junta_id == junta_id,
+                RegularizacionHistorica.id_pegue == id_pegue,
+            )
+            .order_by(
+                RegularizacionHistorica.fecha_documento.desc(),
+                RegularizacionHistorica.id.desc(),
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    def _reg_de_mes(mes_num: int) -> RegularizacionHistorica | None:
+        periodo_mes = f"{anio:04d}-{mes_num:02d}"
+        for reg in regularizaciones:
+            if reg.periodo_desde <= periodo_mes <= reg.periodo_hasta:
+                return reg
+        return None
+
     por_mes = {m.mes: (m, ingreso, recibo) for m, ingreso, recibo in filas}
     meses: list[MesEstadoCuenta] = []
     pagado_en_anio = Decimal("0")
     pendiente_en_anio = Decimal("0")
     for mes in range(1, 13):
         trio = por_mes.get(mes)
+        reg = _reg_de_mes(mes)
         if trio is None:
-            meses.append(MesEstadoCuenta(mes=mes, estado="SIN_GENERAR"))
+            if reg is not None:
+                meses.append(
+                    MesEstadoCuenta(
+                        mes=mes,
+                        estado="PAGADA",
+                        fecha_pago=reg.fecha_documento,
+                        anulado=False,
+                    )
+                )
+            else:
+                meses.append(MesEstadoCuenta(mes=mes, estado="SIN_GENERAR"))
             continue
         m, ingreso, recibo = trio
         if m.id_ingreso is None:
+            if reg is not None:
+                meses.append(
+                    MesEstadoCuenta(
+                        mes=mes,
+                        estado="PAGADA",
+                        fecha_pago=reg.fecha_documento,
+                        anulado=False,
+                    )
+                )
+                continue
             pendiente_en_anio += m.monto
             meses.append(MesEstadoCuenta(mes=mes, estado="PENDIENTE", monto=m.monto))
             continue
