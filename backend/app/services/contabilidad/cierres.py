@@ -148,6 +148,7 @@ def movimientos_periodo(
                 monto=Decimal(ingreso.monto),
                 anulado=ingreso.anulado_en is not None,
                 referencia=referencia,
+                motivo_anulacion=ingreso.motivo_anulacion,
             )
         )
     for egreso, numero_documento, proveedor in egresos:
@@ -166,6 +167,7 @@ def movimientos_periodo(
                 monto=Decimal(egreso.monto),
                 anulado=egreso.anulado_en is not None,
                 referencia=referencia,
+                motivo_anulacion=egreso.motivo_anulacion,
             )
         )
 

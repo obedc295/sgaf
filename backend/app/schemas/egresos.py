@@ -167,6 +167,7 @@ class MovimientoControl(BaseModel):
     monto: Decimal
     anulado: bool
     referencia: str | None  # Recibo No. … / Comprobante …
+    motivo_anulacion: str | None = None
 
 
 class ControlMensualSalida(BaseModel):

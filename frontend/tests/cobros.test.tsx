@@ -274,7 +274,8 @@ describe('CobroPage (pantalla de cobro)', () => {
 
     await user.click(screen.getByRole('button', { name: /Cobrar L 130\.00/ }))
     expect(await screen.findByText(/Cobro registrado · Recibo No. 000042/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Descargar recibo (PDF)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'PDF' })).toBeInTheDocument()
+    expect(screen.getByText('15/12/2026')).toBeInTheDocument()
     expect(screen.getByText(/octubre de 2026 · L 130.00/)).toBeInTheDocument()
   })
 

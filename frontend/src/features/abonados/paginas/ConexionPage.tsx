@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useConexion } from '../hooks'
-import { EstadoCarga, EstadoError, EstadoVacio } from '../../comun/estados'
+import { EstadoCarga, EstadoError } from '../../comun/estados'
 import { Modal } from '../componentes/Modal'
 import { EtiquetaEstadoConexion } from '../componentes/Etiquetas'
-import { formatoMonto } from '../../cobros/utilidades'
+import { formatoFechaDMY, formatoMonto } from '../../cobros/utilidades'
 import { FormConexionEdicion } from '../formularios/FormConexion'
 import { FormCorte, FormReconexion, FormTitular } from '../formularios/FormTitularCorte'
 import { useAuth } from '../../auth/AuthContext'
@@ -74,15 +74,23 @@ export function ConexionPage() {
             </h1>
           </div>
         </div>
-        {puedeGestionar && (
-          <button
-            type="button"
-            onClick={() => setAccion('edicion')}
-            className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}
+        <div className="flex items-center gap-2 sm:w-auto">
+          {puedeGestionar && (
+            <button
+              type="button"
+              onClick={() => setAccion('edicion')}
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:flex-none"
+            >
+              Editar conexión
+            </button>
+          )}
+          <Link
+            to={`/mora/estado/${pegue.id_pegue}`}
+            className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:flex-none"
           >
-            Editar conexión
-          </button>
-        )}
+            Estado de cuenta
+          </Link>
+        </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
@@ -101,7 +109,7 @@ export function ConexionPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <dt className="text-slate-500">Fecha de instalación</dt>
           <dd className="mt-1 text-lg font-semibold text-slate-900">
-            {pegue.fecha_instalacion ?? 'Sin registrar'}
+            {pegue.fecha_instalacion ? formatoFechaDMY(pegue.fecha_instalacion) : 'Sin registrar'}
           </dd>
         </div>
         <div className="rounded-xl border border-teal-200 bg-teal-50 p-4">
@@ -153,7 +161,8 @@ export function ConexionPage() {
                 >
                   <p className="font-medium text-slate-900">{t.nombre_persona}</p>
                   <p className="mt-0.5 text-xs text-slate-600">
-                    {t.fecha_inicio} → {t.fecha_fin ?? 'vigente'}
+                    {formatoFechaDMY(t.fecha_inicio)} →{' '}
+                    {t.fecha_fin ? formatoFechaDMY(t.fecha_fin) : 'vigente'}
                   </p>
                   {t.motivo && <p className="mt-1 text-xs text-slate-500">{t.motivo}</p>}
                 </li>
@@ -173,9 +182,11 @@ export function ConexionPage() {
                   {titularidades.map((t) => (
                     <tr key={t.id_titularidad}>
                       <td className="py-2 pr-4 font-medium text-slate-800">{t.nombre_persona}</td>
-                      <td className="py-2 pr-4 whitespace-nowrap text-slate-600">{t.fecha_inicio}</td>
                       <td className="py-2 pr-4 whitespace-nowrap text-slate-600">
-                        {t.fecha_fin ?? '—'}
+                        {formatoFechaDMY(t.fecha_inicio)}
+                      </td>
+                      <td className="py-2 pr-4 whitespace-nowrap text-slate-600">
+                        {t.fecha_fin ? formatoFechaDMY(t.fecha_fin) : '—'}
                       </td>
                       <td className="py-2 text-slate-600">{t.motivo ?? '—'}</td>
                     </tr>
@@ -195,7 +206,7 @@ export function ConexionPage() {
               <button
                 type="button"
                 onClick={() => setAccion('corte')}
-                className={CLASE_BOTON_PRIMARIO}
+                className={CLASE_BOTON_SECUNDARIO}
               >
                 Registrar corte
               </button>
@@ -272,10 +283,7 @@ export function ConexionPage() {
           Tareas de reconexión
         </h2>
         {tareas.length === 0 ? (
-          <EstadoVacio
-            titulo="Sin tareas"
-            mensaje="Cuando se registre una reconexión con tareas pendientes, aparecerán aquí."
-          />
+          <p className="text-sm text-slate-500">Sin tareas de reconexión registradas.</p>
         ) : (
           <ul className="flex flex-col gap-2 text-sm">
             {tareas.map((t) => (
