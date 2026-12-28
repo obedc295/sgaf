@@ -8,17 +8,13 @@ import {
   abrirWhatsAppRecibo,
   compartirODescargarPdfRecibo,
   construirMensajeWhatsAppRecibo,
+  formatoFechaDMY,
   formatoMonto,
   formatoPeriodo,
   normalizarTelefonoHN,
 } from '../utilidades'
 import { AlertaError } from '../../abonados/componentes/AlertaError'
-import {
-  CLASE_BOTON_PRIMARIO,
-  CLASE_BOTON_SECUNDARIO,
-  CLASE_INPUT,
-  CLASE_MONTO,
-} from '../../abonados/componentes/campos'
+import { CLASE_INPUT, CLASE_MONTO } from '../../abonados/componentes/campos'
 
 /**
  * Confirmación de un cobro emitido: recibo numerado, monto, meses cubiertos,
@@ -167,7 +163,7 @@ export function ResultadoCobro({
         </div>
         <div>
           <dt className="text-emerald-700">Fecha</dt>
-          <dd className="font-medium">{resultado.recibo.fecha_emision}</dd>
+          <dd className="font-medium">{formatoFechaDMY(resultado.recibo.fecha_emision)}</dd>
         </div>
       </dl>
 
@@ -186,27 +182,46 @@ export function ResultadoCobro({
 
       <AlertaError mensaje={error} />
 
-      {!resultado.recibo.anulado && (
-        <div className="flex flex-wrap gap-2">
+      <div className="flex items-center gap-1.5 pt-0.5">
+        {!resultado.recibo.anulado && (
           <button
             type="button"
             onClick={alWhatsApp}
-            className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 sm:flex-none"
+            className="inline-flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
           >
-            Enviar por WhatsApp
+            WhatsApp
           </button>
-          {pdfDisponible && (
-            <button
-              type="button"
-              onClick={() => void alCompartirPdf()}
-              disabled={compartiendo}
-              className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 sm:flex-none"
-            >
-              {compartiendo ? 'Preparando…' : 'Compartir PDF'}
-            </button>
-          )}
-        </div>
-      )}
+        )}
+        {pdfDisponible ? (
+          <button
+            type="button"
+            onClick={() => void alDescargar()}
+            disabled={descargando}
+            className="inline-flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+          >
+            {descargando ? 'Preparando…' : 'PDF'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void alReintentar()}
+            disabled={reintentar.isPending}
+            className="inline-flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60"
+          >
+            {reintentar.isPending ? 'Generando…' : 'Generar PDF'}
+          </button>
+        )}
+        {!resultado.recibo.anulado && pdfDisponible && (
+          <button
+            type="button"
+            onClick={() => void alCompartirPdf()}
+            disabled={compartiendo}
+            className="inline-flex min-h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+          >
+            {compartiendo ? 'Preparando…' : 'Compartir PDF'}
+          </button>
+        )}
+      </div>
 
       {pidiendoTelefono && (
         <div className="flex flex-col gap-2 rounded-lg border border-emerald-300 bg-white p-3">
@@ -263,36 +278,15 @@ export function ResultadoCobro({
         </div>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {pdfDisponible ? (
-          <button
-            type="button"
-            onClick={() => void alDescargar()}
-            disabled={descargando}
-            className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
-          >
-            {descargando ? 'Preparando…' : 'Descargar recibo (PDF)'}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void alReintentar()}
-            disabled={reintentar.isPending}
-            className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
-          >
-            {reintentar.isPending ? 'Generando…' : 'Generar PDF del recibo'}
-          </button>
-        )}
-        {onNuevoCobro && (
-          <button
-            type="button"
-            onClick={onNuevoCobro}
-            className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}
-          >
-            Nuevo cobro
-          </button>
-        )}
-      </div>
+      {onNuevoCobro && (
+        <button
+          type="button"
+          onClick={onNuevoCobro}
+          className="inline-flex min-h-[36px] w-full items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+        >
+          Nuevo cobro
+        </button>
+      )}
 
       {!pdfDisponible && (
         <p className="text-xs text-emerald-800">

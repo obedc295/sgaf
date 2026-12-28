@@ -67,20 +67,26 @@ def _fila_clave_valor(
     pdf.cell(0, 6, texto_pdf(valor), new_x="LMARGIN", new_y="NEXT")
 
 
-def _tabla_movimientos(pdf: _Informe, movimientos: list[MovimientoControl]) -> None:
-    anchos = (10, 22, 64, 40, 25, 25)
+def _encabezado_tabla(pdf: _Informe, anchos: tuple[int, ...], titulos: tuple[str, ...]) -> None:
     pdf.set_font("helvetica", "B", 8)
     pdf.set_fill_color(238, 238, 238)
-    for ancho, texto in zip(
-        anchos,
-        ("N°", "Fecha", "Descripción", "Referencia", "Ingreso", "Egreso"),
-        strict=True,
-    ):
-        pdf.cell(ancho, 6, texto, border=1, fill=True, align="C")
+    for ancho, texto in zip(anchos, titulos, strict=True):
+        pdf.cell(ancho, 6, texto_pdf(texto), border=1, fill=True, align="C")
     pdf.ln()
     pdf.set_font("helvetica", "", 8)
+
+
+def _tabla_movimientos(pdf: _Informe, movimientos: list[MovimientoControl]) -> None:
+    anchos = (10, 22, 64, 40, 25, 25)
+    titulos = ("N°", "Fecha", "Descripción", "Referencia", "Ingreso", "Egreso")
+    if pdf.get_y() + 11.5 > pdf.page_break_trigger:
+        pdf.add_page()
+    _encabezado_tabla(pdf, anchos, titulos)
     for m in movimientos:
-        fecha = m.fecha.isoformat()
+        if pdf.get_y() + 5.5 > pdf.page_break_trigger:
+            pdf.add_page()
+            _encabezado_tabla(pdf, anchos, titulos)
+        fecha = m.fecha.strftime("%d/%m/%Y")
         desc = _cortar(m.descripcion, 40)
         ref = _cortar(m.referencia or "—", 28)
         ingreso = formato_monto(m.monto) if m.tipo == "INGRESO" else ""
@@ -89,6 +95,32 @@ def _tabla_movimientos(pdf: _Informe, movimientos: list[MovimientoControl]) -> N
             anchos,
             (str(m.numero), fecha, desc, ref, ingreso, egreso),
             ("C", "C", "L", "L", "R", "R"),
+            strict=True,
+        ):
+            pdf.cell(ancho, 5.5, texto_pdf(texto), border=1, align=alineado)
+        pdf.ln()
+
+
+def _tabla_anulados(pdf: _Informe, anulados: list[MovimientoControl]) -> None:
+    anchos = (8, 19, 15, 40, 32, 22, 50)
+    titulos = ("N°", "Fecha", "Tipo", "Descripción", "Referencia", "Monto", "Motivo de anulación")
+    if pdf.get_y() + 11.5 > pdf.page_break_trigger:
+        pdf.add_page()
+    _encabezado_tabla(pdf, anchos, titulos)
+    for m in anulados:
+        if pdf.get_y() + 5.5 > pdf.page_break_trigger:
+            pdf.add_page()
+            _encabezado_tabla(pdf, anchos, titulos)
+        fecha = m.fecha.strftime("%d/%m/%Y")
+        tipo = "Ingreso" if m.tipo == "INGRESO" else "Egreso"
+        desc = _cortar(m.descripcion, 25)
+        ref = _cortar(m.referencia or "—", 22)
+        monto = formato_monto(m.monto)
+        motivo = _cortar(m.motivo_anulacion or "—", 32)
+        for ancho, texto, alineado in zip(
+            anchos,
+            (str(m.numero), fecha, tipo, desc, ref, monto, motivo),
+            ("C", "C", "C", "L", "L", "R", "L"),
             strict=True,
         ):
             pdf.cell(ancho, 5.5, texto_pdf(texto), border=1, align=alineado)
@@ -143,13 +175,24 @@ def construir_control(
         f"{formato_monto(control.egresos.anulados_monto)}",
     )
 
+    vigentes = [m for m in control.movimientos if not m.anulado]
+    anulados = [m for m in control.movimientos if m.anulado]
+
     _seccion(pdf, f"Movimientos de {control.periodo}")
-    if control.movimientos:
-        _tabla_movimientos(pdf, control.movimientos)
+    if vigentes:
+        _tabla_movimientos(pdf, vigentes)
     else:
         pdf.set_font("helvetica", "I", 9)
-        pdf.multi_cell(0, 5, "Sin movimientos en el período.", new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(
+            0, 5, "Sin movimientos vigentes en el período.", new_x="LMARGIN", new_y="NEXT"
+        )
 
+    if anulados:
+        _seccion(pdf, "Movimientos anulados (no suman al saldo)")
+        _tabla_anulados(pdf, anulados)
+
+    if pdf.get_y() + 28 > pdf.page_break_trigger:
+        pdf.add_page()
     pdf.ln(6)
     pdf.set_font("helvetica", "", 10)
     y = pdf.get_y()

@@ -67,7 +67,7 @@ test.describe('cobros y recibos (Fase 07)', () => {
     await confirmar.click()
 
     await expect(page.getByText(/Cobro registrado · Recibo No\./)).toBeVisible()
-    const descargar = page.getByRole('button', { name: 'Descargar recibo (PDF)' })
+    const descargar = page.getByRole('button', { name: 'PDF', exact: true })
     await expect(descargar).toBeVisible()
 
     const [descarga] = await Promise.all([page.waitForEvent('download'), descargar.click()])
