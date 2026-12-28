@@ -67,9 +67,7 @@ def _fila_clave_valor(
     pdf.cell(0, 6, texto_pdf(valor), new_x="LMARGIN", new_y="NEXT")
 
 
-def _encabezado_tabla(
-    pdf: _Informe, anchos: tuple[int, ...], titulos: tuple[str, ...]
-) -> None:
+def _encabezado_tabla(pdf: _Informe, anchos: tuple[int, ...], titulos: tuple[str, ...]) -> None:
     pdf.set_font("helvetica", "B", 8)
     pdf.set_fill_color(238, 238, 238)
     for ancho, texto in zip(anchos, titulos, strict=True):
