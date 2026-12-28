@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.deps import SesionActual, require_permiso, require_permiso_alguno
 from app.schemas.conexiones import (
+    AnularRegularizacionEntrada,
     CambioTitularEntrada,
     ConexionDetalleSalida,
     ConexionNuevaEntrada,
@@ -155,4 +156,24 @@ def crear_regularizacion(
     assert sesion.junta_id is not None
     return servicio_regularizaciones.crear_regularizacion(
         db, sesion.junta_id, sesion.id_usuario, id_pegue, datos
+    )
+
+
+@router.post(
+    "/conexiones/{id_pegue}/regularizaciones/{id_regularizacion}/anular",
+    response_model=RegularizacionHistoricaSalida,
+)
+def anular_regularizacion(
+    id_pegue: int,
+    id_regularizacion: int,
+    datos: AnularRegularizacionEntrada,
+    sesion: SesionActual = Depends(
+        require_permiso_alguno("registrar_cobros", "gestionar_datos_maestros")
+    ),
+    db: Session = Depends(get_db),
+) -> RegularizacionHistoricaSalida:
+    """Anula una regularización histórica conservando el registro para auditoría."""
+    assert sesion.junta_id is not None
+    return servicio_regularizaciones.anular_regularizacion(
+        db, sesion.junta_id, sesion.id_usuario, id_pegue, id_regularizacion, datos
     )

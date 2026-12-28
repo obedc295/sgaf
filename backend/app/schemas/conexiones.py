@@ -113,3 +113,42 @@ class RegularizacionHistoricaSalida(BaseModel):
     motivo: str
     creado_por: int
     creado_en: datetime
+    estado: str = "ACTIVA"
+    anulado_por: int | None = None
+    anulado_en: datetime | None = None
+    motivo_anulacion: str | None = None
+
+
+class AnularRegularizacionEntrada(BaseModel):
+    """Motivo obligatorio para anular una regularización histórica."""
+
+    motivo: str = Field(min_length=10, max_length=1000)
+
+
+class RegularizacionReporteFila(BaseModel):
+    """Fila del reporte consolidado de regularizaciones históricas (sin caja)."""
+
+    id: int
+    id_pegue: int
+    titular_nombre: str | None
+    periodo_desde: str
+    periodo_hasta: str
+    meses_cubiertos: int
+    monto_estimado: Decimal
+    referencia_documento: str
+    fecha_documento: date
+    motivo: str
+    estado: str
+    creado_en: datetime
+    anulado_en: datetime | None = None
+    motivo_anulacion: str | None = None
+
+
+class RegularizacionesReporteSalida(BaseModel):
+    """Totales y listado consolidado de regularizaciones de la junta."""
+
+    items: list[RegularizacionReporteFila]
+    total_registros: int
+    total_activos: int
+    total_meses_cubiertos: int
+    monto_estimado_total: Decimal

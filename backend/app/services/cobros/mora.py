@@ -117,6 +117,7 @@ def _consulta_deuda(junta_id: int, hoy: date) -> Subquery:
         .where(
             RegularizacionHistorica.junta_id == junta_id,
             RegularizacionHistorica.id_pegue == Mensualidad.id_pegue,
+            RegularizacionHistorica.estado == "ACTIVA",
             RegularizacionHistorica.periodo_desde <= periodo_m,
             RegularizacionHistorica.periodo_hasta >= periodo_m,
         )
@@ -287,6 +288,7 @@ def estado_cuenta(db: Session, junta_id: int, id_pegue: int, anio: int) -> Estad
             .where(
                 RegularizacionHistorica.junta_id == junta_id,
                 RegularizacionHistorica.id_pegue == id_pegue,
+                RegularizacionHistorica.estado == "ACTIVA",
             )
             .order_by(
                 RegularizacionHistorica.fecha_documento.desc(),

@@ -5,11 +5,14 @@ Escritura con `gestionar_cierres`; lectura también para `ver_informes`.
 
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import SesionActual, require_permiso, require_permiso_alguno
+from app.schemas.conexiones import RegularizacionesReporteSalida
 from app.schemas.egresos import (
     CierreEntrada,
     CierreSalida,
@@ -18,6 +21,7 @@ from app.schemas.egresos import (
     SaldoInicialEntrada,
 )
 from app.services.contabilidad import cierres as servicio
+from app.services.padron import regularizaciones as servicio_regularizaciones
 
 router = APIRouter(prefix="/api/v1", tags=["Contabilidad"])
 
@@ -75,3 +79,25 @@ def cerrar_mes(
     """CU-05 2e: congela el mes, traslada el saldo y bloquea el período (R5)."""
     assert sesion.junta_id is not None
     return servicio.cerrar_mes(db, sesion.junta_id, sesion.id_usuario, datos)
+
+
+@router.get(
+    "/contabilidad/regularizaciones",
+    response_model=RegularizacionesReporteSalida,
+)
+def listar_reporte_regularizaciones(
+    estado: str | None = Query(default=None, max_length=20),
+    fecha_desde: date | None = None,
+    fecha_hasta: date | None = None,
+    sesion: SesionActual = Depends(LECTURA),
+    db: Session = Depends(get_db),
+) -> RegularizacionesReporteSalida:
+    """Reporte consolidado de regularizaciones históricas de la junta (sin afectar caja)."""
+    assert sesion.junta_id is not None
+    return servicio_regularizaciones.reporte_regularizaciones(
+        db,
+        sesion.junta_id,
+        estado=estado,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
+    )

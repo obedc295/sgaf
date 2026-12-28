@@ -122,3 +122,17 @@ export function crearRegularizacion(
     cuerpo: datos,
   })
 }
+
+export function anularRegularizacion(
+  idPegue: number,
+  idRegularizacion: number,
+  motivo: string,
+): Promise<RegularizacionHistorica> {
+  return api<RegularizacionHistorica>(
+    `/api/v1/conexiones/${idPegue}/regularizaciones/${idRegularizacion}/anular`,
+    {
+      metodo: 'POST',
+      cuerpo: { motivo },
+    },
+  )
+}

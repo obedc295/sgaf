@@ -169,6 +169,23 @@ export function useCrearRegularizacion(idPegue: number) {
       void cliente.invalidateQueries({ queryKey: ['morosos'] })
       void cliente.invalidateQueries({ queryKey: ['estado-cuenta'] })
       void cliente.invalidateQueries({ queryKey: ['conexiones-estado'] })
+      void cliente.invalidateQueries({ queryKey: ['regularizaciones-reporte'] })
+    },
+  })
+}
+
+export function useAnularRegularizacion(idPegue: number) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({ idRegularizacion, motivo }: { idRegularizacion: number; motivo: string }) =>
+      apiPadron.anularRegularizacion(idPegue, idRegularizacion, motivo),
+    onSuccess: () => {
+      void cliente.invalidateQueries({ queryKey: clavesPadron.conexion(idPegue) })
+      void cliente.invalidateQueries({ queryKey: clavesPadron.regularizaciones(idPegue) })
+      void cliente.invalidateQueries({ queryKey: ['morosos'] })
+      void cliente.invalidateQueries({ queryKey: ['estado-cuenta'] })
+      void cliente.invalidateQueries({ queryKey: ['conexiones-estado'] })
+      void cliente.invalidateQueries({ queryKey: ['regularizaciones-reporte'] })
     },
   })
 }

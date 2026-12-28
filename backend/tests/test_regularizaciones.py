@@ -280,3 +280,91 @@ def test_regularizacion_validaciones_rango_y_motivo(cliente: TestClient, engine:
         headers=headers,
     )
     assert motivo_corto.status_code == 422
+
+
+def test_regularizacion_traslape_anulacion_y_reporte(cliente: TestClient, engine: Engine) -> None:
+    junta_a = _junta_con_conexion(engine)
+    junta_b = _junta_con_conexion(engine)
+    headers_a = _sesion(cliente, engine, junta_a["junta_id"])
+    headers_b = _sesion(cliente, engine, junta_b["junta_id"])
+
+    # Crear regularización inicial para enero-febrero 2026.
+    r1 = cliente.post(
+        f"/api/v1/conexiones/{junta_a['id_pegue']}/regularizaciones",
+        json={
+            "periodo_desde": "2026-01",
+            "periodo_hasta": "2026-02",
+            "referencia_documento": "REC-ANT-01",
+            "fecha_documento": "2026-02-15",
+            "motivo": "Regularización respaldada por recibo físico.",
+        },
+        headers=headers_a,
+    )
+    assert r1.status_code == 201, r1.text
+    id_reg = r1.json()["id"]
+
+    # Traslape con rango activo -> 409.
+    traslape = cliente.post(
+        f"/api/v1/conexiones/{junta_a['id_pegue']}/regularizaciones",
+        json={
+            "periodo_desde": "2026-02",
+            "periodo_hasta": "2026-03",
+            "referencia_documento": "REC-ANT-02",
+            "fecha_documento": "2026-03-10",
+            "motivo": "Intento de traslape con regularización activa.",
+        },
+        headers=headers_a,
+    )
+    assert traslape.status_code == 409
+
+    # Reporte consolidado de Junta A: 1 activa, 2 meses, L 240.00.
+    rep_a = cliente.get("/api/v1/contabilidad/regularizaciones", headers=headers_a)
+    assert rep_a.status_code == 200, rep_a.text
+    datos_a = rep_a.json()
+    assert datos_a["total_activos"] == 1
+    assert datos_a["total_meses_cubiertos"] == 2
+    assert Decimal(datos_a["monto_estimado_total"]) == Decimal("240.00")
+
+    # Reporte de Junta B no ve las regularizaciones de Junta A.
+    rep_b = cliente.get("/api/v1/contabilidad/regularizaciones", headers=headers_b)
+    assert rep_b.status_code == 200, rep_b.text
+    assert rep_b.json()["total_registros"] == 0
+
+    # Anular la regularización de Junta A.
+    anulada = cliente.post(
+        f"/api/v1/conexiones/{junta_a['id_pegue']}/regularizaciones/{id_reg}/anular",
+        json={"motivo": "El recibo correspondía a otra conexión distinta."},
+        headers=headers_a,
+    )
+    assert anulada.status_code == 200, anulada.text
+    assert anulada.json()["estado"] == "ANULADA"
+    assert anulada.json()["motivo_anulacion"] == "El recibo correspondía a otra conexión distinta."
+
+    # Tras anular, vuelven los 3 meses vencidos (L 360.00) y el reporte muestra 0 activos.
+    estado_post = cliente.get(
+        f"/api/v1/estado-cuenta?id_pegue={junta_a['id_pegue']}&anio=2026", headers=headers_a
+    )
+    assert estado_post.status_code == 200, estado_post.text
+    assert estado_post.json()["resumen"]["meses_vencidos"] == 3
+    assert Decimal(estado_post.json()["resumen"]["adeudado_total"]) == Decimal("360.00")
+
+    rep_post = cliente.get("/api/v1/contabilidad/regularizaciones", headers=headers_a)
+    assert rep_post.status_code == 200, rep_post.text
+    assert rep_post.json()["total_registros"] == 1
+    assert rep_post.json()["total_activos"] == 0
+    assert rep_post.json()["total_meses_cubiertos"] == 0
+    assert Decimal(rep_post.json()["monto_estimado_total"]) == Decimal("0.00")
+
+    # Ahora sí permite volver a regularizar el mismo rango (la anterior está ANULADA).
+    r2 = cliente.post(
+        f"/api/v1/conexiones/{junta_a['id_pegue']}/regularizaciones",
+        json={
+            "periodo_desde": "2026-01",
+            "periodo_hasta": "2026-02",
+            "referencia_documento": "REC-ANT-CORRECTO",
+            "fecha_documento": "2026-02-20",
+            "motivo": "Regularización corregida con recibo correcto.",
+        },
+        headers=headers_a,
+    )
+    assert r2.status_code == 201, r2.text

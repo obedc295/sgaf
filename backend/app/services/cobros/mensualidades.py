@@ -50,6 +50,7 @@ def pendientes(
         .where(
             RegularizacionHistorica.junta_id == junta_id,
             RegularizacionHistorica.id_pegue == Mensualidad.id_pegue,
+            RegularizacionHistorica.estado == "ACTIVA",
             RegularizacionHistorica.periodo_desde <= periodo_m,
             RegularizacionHistorica.periodo_hasta >= periodo_m,
         )

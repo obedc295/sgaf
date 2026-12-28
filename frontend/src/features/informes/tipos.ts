@@ -70,3 +70,34 @@ export interface DatosConciliacion {
   total_talonarios: string
   observaciones?: string
 }
+
+export interface FiltrosRegularizaciones {
+  estado?: 'ACTIVA' | 'ANULADA' | ''
+  fecha_desde?: string
+  fecha_hasta?: string
+}
+
+export interface RegularizacionReporteFila {
+  id: number
+  id_pegue: number
+  titular_nombre: string | null
+  periodo_desde: string
+  periodo_hasta: string
+  meses_cubiertos: number
+  monto_estimado: string
+  referencia_documento: string
+  fecha_documento: string
+  motivo: string
+  estado: 'ACTIVA' | 'ANULADA'
+  creado_en: string
+  anulado_en: string | null
+  motivo_anulacion: string | null
+}
+
+export interface RegularizacionesReporte {
+  items: RegularizacionReporteFila[]
+  total_registros: number
+  total_activos: number
+  total_meses_cubiertos: number
+  monto_estimado_total: string
+}

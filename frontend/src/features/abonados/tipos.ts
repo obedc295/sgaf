@@ -127,6 +127,10 @@ export interface RegularizacionHistorica {
   motivo: string
   creado_por: number
   creado_en: string
+  estado: 'ACTIVA' | 'ANULADA'
+  anulado_por: number | null
+  anulado_en: string | null
+  motivo_anulacion: string | null
 }
 
 export interface RegularizacionHistoricaEntrada {

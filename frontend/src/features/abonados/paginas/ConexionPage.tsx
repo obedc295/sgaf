@@ -1,16 +1,25 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useConexion, useRegularizaciones } from '../hooks'
+import { useAnularRegularizacion, useConexion, useRegularizaciones } from '../hooks'
 import { EstadoCarga, EstadoError } from '../../comun/estados'
 import { Modal } from '../componentes/Modal'
+import { AlertaError } from '../componentes/AlertaError'
 import { EtiquetaEstadoConexion } from '../componentes/Etiquetas'
 import { formatoFechaDMY, formatoMonto } from '../../cobros/utilidades'
 import { FormConexionEdicion } from '../formularios/FormConexion'
 import { FormRegularizacion } from '../formularios/FormRegularizacion'
 import { FormCorte, FormReconexion, FormTitular } from '../formularios/FormTitularCorte'
 import { useAuth } from '../../auth/AuthContext'
+import { ErrorApi } from '../../../lib/api'
 import { puede } from '../../../lib/permisos'
-import { CLASE_BOTON_PRIMARIO, CLASE_BOTON_SECUNDARIO, CLASE_MONTO } from '../componentes/campos'
+import type { RegularizacionHistorica } from '../tipos'
+import {
+  CLASE_BOTON_PRIMARIO,
+  CLASE_BOTON_SECUNDARIO,
+  CLASE_ERROR,
+  CLASE_INPUT,
+  CLASE_MONTO,
+} from '../componentes/campos'
 
 type Accion = 'titular' | 'corte' | 'reconexion' | 'edicion' | 'regularizacion' | null
 
@@ -32,6 +41,7 @@ export function ConexionPage() {
   const { data, isPending, isError, refetch } = useConexion(idPegue)
   const { data: regularizaciones = [] } = useRegularizaciones(idPegue)
   const [accion, setAccion] = useState<Accion>(null)
+  const [regulAnulando, setRegulAnulando] = useState<RegularizacionHistorica | null>(null)
 
   if (isPending) return <EstadoCarga texto="Cargando conexión…" />
   if (isError) {
@@ -318,22 +328,54 @@ export function ConexionPage() {
             Regularizaciones históricas
           </h2>
           <ul className="flex flex-col gap-2 text-sm">
-            {regularizaciones.map((reg) => (
-              <li
-                key={reg.id}
-                className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-slate-900">
-                    {reg.periodo_desde} → {reg.periodo_hasta}
-                  </span>
-                  <span className="text-xs text-slate-600">
-                    Recibo: {reg.referencia_documento} · {formatoFechaDMY(reg.fecha_documento)}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-600">{reg.motivo}</p>
-              </li>
-            ))}
+            {regularizaciones.map((reg) => {
+              const anulada = reg.estado === 'ANULADA'
+              return (
+                <li
+                  key={reg.id}
+                  className={`rounded-lg border p-3 text-sm ${
+                    anulada ? 'border-red-200 bg-red-50/40' : 'border-slate-200 bg-slate-50'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-slate-900">
+                        {reg.periodo_desde} → {reg.periodo_hasta}
+                      </span>
+                      <span
+                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          anulada
+                            ? 'border border-red-200 bg-red-50 text-red-700'
+                            : 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {anulada ? 'Anulada' : 'Activa'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-slate-600">
+                        Recibo: {reg.referencia_documento} · {formatoFechaDMY(reg.fecha_documento)}
+                      </span>
+                      {!anulada && puedeRegularizar && (
+                        <button
+                          type="button"
+                          onClick={() => setRegulAnulando(reg)}
+                          className="inline-flex min-h-[30px] items-center rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
+                        >
+                          Anular
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">{reg.motivo}</p>
+                  {anulada && reg.motivo_anulacion && (
+                    <p className="mt-1 rounded bg-red-50 px-2 py-1 text-xs text-red-800">
+                      Motivo de anulación: {reg.motivo_anulacion}
+                    </p>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}
@@ -381,6 +423,84 @@ export function ConexionPage() {
           <FormRegularizacion idPegue={pegue.id_pegue} onExito={() => setAccion(null)} />
         </Modal>
       )}
+
+      {regulAnulando && (
+        <Modal titulo="Anular regularización histórica" onCerrar={() => setRegulAnulando(null)}>
+          <FormAnularRegularizacion
+            idPegue={pegue.id_pegue}
+            regularizacion={regulAnulando}
+            onExito={() => setRegulAnulando(null)}
+          />
+        </Modal>
+      )}
     </div>
+  )
+}
+
+function FormAnularRegularizacion({
+  idPegue,
+  regularizacion,
+  onExito,
+}: {
+  idPegue: number
+  regularizacion: RegularizacionHistorica
+  onExito: () => void
+}) {
+  const anular = useAnularRegularizacion(idPegue)
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const alEnviar = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    if (motivo.trim().length < 10) {
+      setError('El motivo de anulación debe tener al menos 10 caracteres.')
+      return
+    }
+    try {
+      await anular.mutateAsync({ idRegularizacion: regularizacion.id, motivo: motivo.trim() })
+      onExito()
+    } catch (err) {
+      setError(err instanceof ErrorApi ? err.message : 'No se pudo anular la regularización.')
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void alEnviar(e)} className="flex flex-col gap-3" noValidate>
+      <p className="text-sm text-slate-700">
+        Se anulará la regularización{' '}
+        <span className="font-mono font-semibold">
+          {regularizacion.periodo_desde} → {regularizacion.periodo_hasta}
+        </span>{' '}
+        (Recibo: {regularizacion.referencia_documento}). El registro se conservará para auditoría
+        y esos meses volverán a considerarse pendientes si no tienen cobro vigente.
+      </p>
+      <div>
+        <label htmlFor="motivo-anulacion-reg" className="mb-1 block text-sm font-medium text-slate-700">
+          Motivo de anulación *
+        </label>
+        <textarea
+          id="motivo-anulacion-reg"
+          rows={3}
+          maxLength={1000}
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+          placeholder="Explique por qué se anula esta regularización (mínimo 10 caracteres)."
+          className={CLASE_INPUT}
+          required
+        />
+        {motivo.trim().length > 0 && motivo.trim().length < 10 && (
+          <p className={CLASE_ERROR}>Mínimo 10 caracteres.</p>
+        )}
+      </div>
+      <AlertaError mensaje={error} />
+      <button
+        type="submit"
+        disabled={anular.isPending}
+        className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
+      >
+        {anular.isPending ? 'Anulando…' : 'Confirmar anulación'}
+      </button>
+    </form>
   )
 }

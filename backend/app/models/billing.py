@@ -167,6 +167,16 @@ class RegularizacionHistorica(Base):
             name="fk_regularizaciones_historicas_creado_por_usuarios_juntas",
             ondelete="RESTRICT",
         ),
+        ForeignKeyConstraint(
+            ["anulado_por", "junta_id"],
+            ["usuarios_juntas.id_usuario", "usuarios_juntas.junta_id"],
+            name="fk_regularizaciones_historicas_anulado_por_usuarios_juntas",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "estado IN ('ACTIVA', 'ANULADA')",
+            name="estado_valido",
+        ),
         CheckConstraint(
             "periodo_desde ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'",
             name="periodo_desde_formato",
@@ -199,3 +209,7 @@ class RegularizacionHistorica(Base):
     creado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+    estado: Mapped[str] = mapped_column(String(20), nullable=False, server_default="ACTIVA")
+    anulado_por: Mapped[int | None] = mapped_column(Integer)
+    anulado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    motivo_anulacion: Mapped[str | None] = mapped_column(Text)
