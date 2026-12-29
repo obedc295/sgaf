@@ -12,6 +12,7 @@ import {
   useControlMensual,
   useEstadosMeses,
   useEstablecerSaldoInicial,
+  useReabrirMes,
 } from '../hooks'
 import type { ControlMensual } from '../tipos'
 import {
@@ -39,6 +40,7 @@ export function ContabilidadPage() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [cerrando, setCerrando] = useState(false)
+  const [reabriendo, setReabriendo] = useState(false)
 
   const meses = useEstadosMeses(anio)
   const control = useControlMensual(anio, mes)
@@ -154,6 +156,7 @@ export function ContabilidadPage() {
           onAviso={setAviso}
           onError={setError}
           onCerrar={() => setCerrando(true)}
+          onReabrir={() => setReabriendo(true)}
         />
       )}
       {mes !== null && control.data === undefined && !control.isPending && !control.isError && (
@@ -176,6 +179,20 @@ export function ContabilidadPage() {
           />
         </Modal>
       )}
+
+      {reabriendo && control.data && (
+        <Modal titulo={`Reabrir ${control.data.periodo}`} onCerrar={() => setReabriendo(false)}>
+          <ConfirmacionReapertura
+            control={control.data}
+            onCerrar={() => setReabriendo(false)}
+            onExito={(mensaje) => {
+              setReabriendo(false)
+              setAviso(mensaje)
+            }}
+            onError={setError}
+          />
+        </Modal>
+      )}
     </div>
   )
 }
@@ -186,12 +203,14 @@ function PanelControl({
   onAviso,
   onError,
   onCerrar,
+  onReabrir,
 }: {
   control: ControlMensual
   puedeEscribir: boolean
   onAviso: (m: string | null) => void
   onError: (m: string | null) => void
   onCerrar: () => void
+  onReabrir: () => void
 }) {
   const { junta } = useAuth()
   const puedeExportar = puede(junta?.permisos ?? [], 'exportar_informes')
@@ -199,6 +218,15 @@ function PanelControl({
   const [errorDescarga, setErrorDescarga] = useState<string | null>(null)
   const guardarSaldo = useEstablecerSaldoInicial()
   const cerrado = control.estado === 'CERRADO'
+  const puedeEditarSaldoInicial =
+    puedeEscribir && !cerrado && Boolean(control.puede_editar_saldo_inicial)
+  const motivoBloqueoCierre =
+    control.motivo_bloqueo_cierre ??
+    (control.saldo_inicial === null
+      ? `Falta el saldo inicial de ${control.periodo}: regístrelo antes de cerrar el mes.`
+      : null)
+  const cierreDeshabilitado = Boolean(motivoBloqueoCierre)
+  const reaperturaDeshabilitada = control.puede_reabrir === false
 
   const alDescargar = async () => {
     setErrorDescarga(null)
@@ -263,7 +291,22 @@ function PanelControl({
 
       <AlertaError mensaje={errorDescarga} />
 
-      {control.saldo_inicial === null ? (
+      {!cerrado && control.mes_anterior_cerrado === false && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <p className="font-medium">
+            Primero debe cerrarse el mes anterior ({control.mes_anterior_periodo ?? 'anterior'}).
+          </p>
+          <p className="mt-0.5 text-xs text-amber-800">
+            El saldo inicial de {control.periodo} se heredará automáticamente del cierre del mes
+            anterior.
+          </p>
+        </div>
+      )}
+
+      {control.saldo_inicial === null && puedeEditarSaldoInicial ? (
         <form
           onSubmit={alGuardarSaldo}
           className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:flex-wrap sm:items-end"
@@ -293,7 +336,8 @@ function PanelControl({
             {guardarSaldo.isPending ? 'Guardando…' : 'Guardar saldo inicial'}
           </button>
           <p className="w-full text-xs text-slate-600">
-            Sin este saldo no se puede cerrar el mes ni mostrar el saldo final.
+            Solo se registra en el primer período histórico de la junta. Sin este saldo no se puede
+            cerrar el mes ni mostrar el saldo final.
           </p>
         </form>
       ) : (
@@ -301,15 +345,20 @@ function PanelControl({
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-xs font-semibold uppercase text-slate-500">Saldo inicial</p>
             <p className={`mt-1 text-xl font-semibold text-slate-900 ${CLASE_MONTO}`}>
-              {formatoMonto(control.saldo_inicial)}
+              {control.saldo_inicial === null ? '—' : formatoMonto(control.saldo_inicial)}
             </p>
+            {control.saldo_inicial === null && !puedeEditarSaldoInicial && (
+              <p className="mt-1 text-xs text-slate-500">
+                Se heredará al cerrar el mes anterior
+              </p>
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-xs font-semibold uppercase text-slate-500">Saldo final</p>
             <p className={`mt-1 text-xl font-semibold text-slate-900 ${CLASE_MONTO}`}>
               {control.saldo_final === null ? '—' : formatoMonto(control.saldo_final)}
             </p>
-            {!cerrado && (
+            {!cerrado && control.saldo_final !== null && (
               <p className="mt-1 text-xs text-slate-500">Calculado con los movimientos vigentes</p>
             )}
           </div>
@@ -354,15 +403,34 @@ function PanelControl({
       )}
 
       {!cerrado && puedeEscribir && (
-        <div className="flex justify-end">
+        <div className="flex flex-col items-end gap-1.5">
           <button
             type="button"
             onClick={onCerrar}
-            disabled={control.saldo_inicial === null}
-            className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 sm:w-auto"
+            disabled={cierreDeshabilitado}
+            className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             Cerrar mes
           </button>
+          {motivoBloqueoCierre && (
+            <p className="text-right text-xs text-slate-600">{motivoBloqueoCierre}</p>
+          )}
+        </div>
+      )}
+
+      {cerrado && puedeEscribir && (
+        <div className="flex flex-col items-end gap-1.5">
+          <button
+            type="button"
+            onClick={onReabrir}
+            disabled={reaperturaDeshabilitada}
+            className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          >
+            Reabrir mes
+          </button>
+          {reaperturaDeshabilitada && control.motivo_bloqueo_reapertura && (
+            <p className="text-right text-xs text-slate-600">{control.motivo_bloqueo_reapertura}</p>
+          )}
         </div>
       )}
     </section>
@@ -576,6 +644,92 @@ function ConfirmacionCierre({
           className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 sm:w-auto"
         >
           {cerrar.isPending ? 'Cerrando…' : 'Confirmar cierre'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** Reapertura excepcional auditada (regla LIFO, permiso gestionar_cierres). */
+function ConfirmacionReapertura({
+  control,
+  onCerrar,
+  onExito,
+  onError,
+}: {
+  control: ControlMensual
+  onCerrar: () => void
+  onExito: (mensaje: string) => void
+  onError: (mensaje: string | null) => void
+}) {
+  const reabrir = useReabrirMes()
+  const [motivo, setMotivo] = useState('')
+  const [errorLocal, setErrorLocal] = useState<string | null>(null)
+  const longitud = motivo.trim().length
+  const valido = longitud >= 20
+
+  const alConfirmar = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!valido) {
+      setErrorLocal('El motivo debe tener al menos 20 caracteres.')
+      return
+    }
+    setErrorLocal(null)
+    onError(null)
+    try {
+      await reabrir.mutateAsync({
+        anio: control.anio,
+        mes: control.mes,
+        motivo: motivo.trim(),
+      })
+      onExito(`${control.periodo} ha sido reabierto y el evento quedó registrado en auditoría.`)
+    } catch (err) {
+      onError(err instanceof ErrorApi ? err.message : 'No se pudo reabrir el mes.')
+      onCerrar()
+    }
+  }
+
+  return (
+    <form onSubmit={alConfirmar} className="flex flex-col gap-4">
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">
+        <p className="font-medium">Advertencia: va a reabrir {control.periodo}.</p>
+        <p className="mt-1">
+          Esta acción queda registrada en auditoría con su usuario, fecha y motivo. Solo procede si
+          es el último mes cerrado y el mes siguiente no tiene operaciones registradas.
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="reapertura-motivo" className="mb-1 block text-sm font-medium text-slate-700">
+          Motivo de reapertura (mínimo 20 caracteres)
+        </label>
+        <textarea
+          id="reapertura-motivo"
+          rows={3}
+          value={motivo}
+          onChange={(e) => {
+            setMotivo(e.target.value)
+            if (errorLocal) setErrorLocal(null)
+          }}
+          placeholder="Explique por qué necesita reabrir este período…"
+          className={CLASE_INPUT}
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          {longitud}/20 caracteres mínimos.
+        </p>
+        {errorLocal && <p className="mt-1 text-xs text-red-700">{errorLocal}</p>}
+      </div>
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onCerrar} className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}>
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          disabled={reabrir.isPending || !valido}
+          className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+        >
+          {reabrir.isPending ? 'Reabriendo…' : 'Confirmar reapertura'}
         </button>
       </div>
     </form>

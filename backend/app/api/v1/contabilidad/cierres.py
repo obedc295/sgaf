@@ -5,7 +5,7 @@ Escritura con `gestionar_cierres`; lectura también para `ver_informes`.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -15,6 +15,8 @@ from app.schemas.egresos import (
     CierreSalida,
     ControlMensualSalida,
     EstadosMesesSalida,
+    ReaperturaEntrada,
+    ReaperturaSalida,
     SaldoInicialEntrada,
 )
 from app.services.contabilidad import cierres as servicio
@@ -75,3 +77,19 @@ def cerrar_mes(
     """CU-05 2e: congela el mes, traslada el saldo y bloquea el período (R5)."""
     assert sesion.junta_id is not None
     return servicio.cerrar_mes(db, sesion.junta_id, sesion.id_usuario, datos)
+
+
+@router.post(
+    "/contabilidad/periodos/{anio}/{mes}/reabrir",
+    response_model=ReaperturaSalida,
+)
+def reabrir_mes(
+    datos: ReaperturaEntrada,
+    anio: int = Path(..., ge=1900, le=2200),
+    mes: int = Path(..., ge=1, le=12),
+    sesion: SesionActual = Depends(ESCRITURA),
+    db: Session = Depends(get_db),
+) -> ReaperturaSalida:
+    """Reabre el último mes cerrado (permiso `gestionar_cierres`: TESORERIA/ADMIN_JUNTA)."""
+    assert sesion.junta_id is not None
+    return servicio.reabrir_mes(db, sesion.junta_id, sesion.id_usuario, anio, mes, datos)

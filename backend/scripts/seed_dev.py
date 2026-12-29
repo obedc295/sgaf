@@ -89,7 +89,6 @@ PERMISOS: list[tuple[str, str]] = [
     ("gestionar_documentos", "Gestionar documentos"),
     ("gestionar_usuarios", "Gestionar usuarios, membresías y roles"),
     ("cambiar_configuracion_junta", "Cambiar configuración de junta"),
-    ("reabrir_periodo", "Reabrir período cerrado (si se aprueba)"),
     ("importar_datos", "Importar datos"),
 ]
 

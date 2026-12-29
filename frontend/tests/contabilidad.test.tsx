@@ -49,6 +49,14 @@ function control(parcial: Partial<ControlMensual> = {}): ControlMensual {
       monto_adeudado: '1040.00',
     },
     movimientos: [],
+    es_primer_periodo: true,
+    puede_editar_saldo_inicial: true,
+    mes_finalizado: true,
+    mes_anterior_cerrado: true,
+    mes_anterior_periodo: null,
+    motivo_bloqueo_cierre: null,
+    puede_reabrir: false,
+    motivo_bloqueo_reapertura: null,
     ...parcial,
   }
 }
@@ -65,6 +73,7 @@ const meses = {
 
 interface Opciones {
   permisos?: string[]
+  rol?: string
   controlInicial?: ControlMensual
 }
 
@@ -72,6 +81,7 @@ interface Opciones {
 function montar(opciones: Opciones = {}): { llamadas: { url: string; metodo: string; cuerpo: unknown }[] } {
   guardarSesion(sesion)
   const permisos = opciones.permisos ?? PERMISOS
+  const rol = opciones.rol ?? 'TESORERIA'
   const llamadas: { url: string; metodo: string; cuerpo: unknown }[] = []
   let controlActual = opciones.controlInicial ?? control({ saldo_inicial: null, saldo_final: null })
 
@@ -92,7 +102,7 @@ function montar(opciones: Opciones = {}): { llamadas: { url: string; metodo: str
                 junta_id: 1,
                 codigo: 'JG-001',
                 nombre: 'Junta Guadalajara',
-                rol: 'TESORERIA',
+                rol,
                 permisos,
               },
               expira_en: '2026-12-19T22:00:00Z',
@@ -108,6 +118,28 @@ function montar(opciones: Opciones = {}): { llamadas: { url: string; metodo: str
         const saldo = String((cuerpo as { saldo: string }).saldo)
         controlActual = control({ saldo_inicial: saldo, saldo_final: '5000.00' })
         return Promise.resolve(new Response(JSON.stringify(controlActual), { status: 200 }))
+      }
+      if (url.includes('/api/v1/contabilidad/periodos/') && url.endsWith('/reabrir') && metodo === 'POST') {
+        controlActual = control({
+          estado: 'ABIERTO',
+          cerrado_en: null,
+          saldo_final: '8500.00',
+          puede_reabrir: false,
+        })
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id_cierre: 3,
+              anio: 2026,
+              mes: 12,
+              periodo: 'diciembre de 2026',
+              estado: 'ABIERTO',
+              saldo_final_anterior: '8500.00',
+              motivo: (cuerpo as { motivo: string }).motivo,
+            }),
+            { status: 200 },
+          ),
+        )
       }
       if (url.includes('/api/v1/contabilidad/cierres') && metodo === 'POST') {
         controlActual = control({
@@ -218,5 +250,63 @@ describe('ContabilidadPage (CU-05 control y cierre)', () => {
 
     expect(await screen.findByText('Mes abierto')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar mes' })).not.toBeInTheDocument()
+  })
+
+  it('oculta el formulario de saldo inicial, avisa mes previo abierto y deshabilita cerrar mes', async () => {
+    montar({
+      controlInicial: control({
+        saldo_inicial: null,
+        saldo_final: null,
+        es_primer_periodo: false,
+        puede_editar_saldo_inicial: false,
+        mes_anterior_cerrado: false,
+        mes_anterior_periodo: 'noviembre de 2026',
+        motivo_bloqueo_cierre: 'Debe cerrar noviembre de 2026 antes de cerrar diciembre de 2026.',
+      }),
+    })
+
+    expect(
+      await screen.findByText(/Primero debe cerrarse el mes anterior \(noviembre de 2026\)/),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Saldo inicial del período/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cerrar mes' })).toBeDisabled()
+    expect(
+      screen.getByText('Debe cerrar noviembre de 2026 antes de cerrar diciembre de 2026.'),
+    ).toBeInTheDocument()
+  })
+
+  it('permite reabrir el último mes cerrado a TESORERIA con gestionar_cierres y motivo de 20 caracteres', async () => {
+    const user = userEvent.setup()
+    const { llamadas } = montar({
+      rol: 'TESORERIA',
+      permisos: ['gestionar_cierres'],
+      controlInicial: control({
+        estado: 'CERRADO',
+        cerrado_en: '2026-12-19T16:00:00Z',
+        puede_reabrir: true,
+        motivo_bloqueo_reapertura: null,
+      }),
+    })
+
+    expect(await screen.findByText('Mes cerrado')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reabrir mes' }))
+    expect(screen.getByRole('dialog', { name: 'Reabrir diciembre de 2026' })).toBeInTheDocument()
+
+    const botonConfirmar = screen.getByRole('button', { name: 'Confirmar reapertura' })
+    expect(botonConfirmar).toBeDisabled()
+
+    const motivo = 'Se encontró una factura de materiales omitida en el registro.'
+    await user.type(screen.getByLabelText(/Motivo de reapertura/), motivo)
+    expect(botonConfirmar).toBeEnabled()
+    await user.click(botonConfirmar)
+
+    expect(
+      await screen.findByText(/diciembre de 2026 ha sido reabierto y el evento quedó registrado en auditoría/),
+    ).toBeInTheDocument()
+
+    const llamada = llamadas.find(
+      (l) => l.url.includes('/api/v1/contabilidad/periodos/2026/12/reabrir') && l.metodo === 'POST',
+    )
+    expect(llamada?.cuerpo).toEqual({ motivo })
   })
 })
