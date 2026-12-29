@@ -6,10 +6,12 @@ Escritura con `gestionar_cierres`; lectura también para `ver_informes`.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Path, Query, status
+from datetime import date
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import SesionActual, require_permiso, require_permiso_alguno
+from app.schemas.conexiones import RegularizacionesReporteSalida
 from app.schemas.egresos import (
     CierreEntrada,
     CierreSalida,
@@ -20,6 +22,7 @@ from app.schemas.egresos import (
     SaldoInicialEntrada,
 )
 from app.services.contabilidad import cierres as servicio
+from app.services.padron import regularizaciones as servicio_regularizaciones
 
 router = APIRouter(prefix="/api/v1", tags=["Contabilidad"])
 
@@ -93,3 +96,23 @@ def reabrir_mes(
     """Reabre el último mes cerrado (permiso `gestionar_cierres`: TESORERIA/ADMIN_JUNTA)."""
     assert sesion.junta_id is not None
     return servicio.reabrir_mes(db, sesion.junta_id, sesion.id_usuario, anio, mes, datos)
+@router.get(
+    "/contabilidad/regularizaciones",
+    response_model=RegularizacionesReporteSalida,
+)
+def listar_reporte_regularizaciones(
+    estado: str | None = Query(default=None, max_length=20),
+    fecha_desde: date | None = None,
+    fecha_hasta: date | None = None,
+    sesion: SesionActual = Depends(LECTURA),
+    db: Session = Depends(get_db),
+) -> RegularizacionesReporteSalida:
+    """Reporte consolidado de regularizaciones históricas de la junta (sin afectar caja)."""
+    assert sesion.junta_id is not None
+    return servicio_regularizaciones.reporte_regularizaciones(
+        db,
+        sesion.junta_id,
+        estado=estado,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
+    )

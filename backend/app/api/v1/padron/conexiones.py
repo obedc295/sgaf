@@ -6,17 +6,21 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.deps import SesionActual, require_permiso
+from app.core.deps import SesionActual, require_permiso, require_permiso_alguno
 from app.schemas.conexiones import (
+    AnularRegularizacionEntrada,
     CambioTitularEntrada,
     ConexionDetalleSalida,
     ConexionNuevaEntrada,
     ConexionPatchEntrada,
     CorteEntrada,
     ReconexionEntrada,
+    RegularizacionHistoricaEntrada,
+    RegularizacionHistoricaSalida,
 )
 from app.services.padron import comunes
 from app.services.padron import conexiones as servicio
+from app.services.padron import regularizaciones as servicio_regularizaciones
 
 router = APIRouter(prefix="/api/v1", tags=["Padrón"])
 
@@ -119,3 +123,57 @@ def registrar_reconexion(
     """CU-02 2c: cierra el corte abierto con la fecha de reconexión."""
     assert sesion.junta_id is not None
     return servicio.registrar_reconexion(db, sesion.junta_id, sesion.id_usuario, id_pegue, datos)
+
+
+@router.get(
+    "/conexiones/{id_pegue}/regularizaciones",
+    response_model=list[RegularizacionHistoricaSalida],
+)
+def listar_regularizaciones(
+    id_pegue: int,
+    sesion: SesionActual = Depends(require_permiso("ver_abonados_conexiones")),
+    db: Session = Depends(get_db),
+) -> list[RegularizacionHistoricaSalida]:
+    """Lista las regularizaciones históricas de la conexión (aisladas por junta)."""
+    assert sesion.junta_id is not None
+    return servicio_regularizaciones.listar_regularizaciones(db, sesion.junta_id, id_pegue)
+
+
+@router.post(
+    "/conexiones/{id_pegue}/regularizaciones",
+    status_code=status.HTTP_201_CREATED,
+    response_model=RegularizacionHistoricaSalida,
+)
+def crear_regularizacion(
+    id_pegue: int,
+    datos: RegularizacionHistoricaEntrada,
+    sesion: SesionActual = Depends(
+        require_permiso_alguno("registrar_cobros", "gestionar_datos_maestros")
+    ),
+    db: Session = Depends(get_db),
+) -> RegularizacionHistoricaSalida:
+    """Registra una regularización histórica sin movimiento de caja."""
+    assert sesion.junta_id is not None
+    return servicio_regularizaciones.crear_regularizacion(
+        db, sesion.junta_id, sesion.id_usuario, id_pegue, datos
+    )
+
+
+@router.post(
+    "/conexiones/{id_pegue}/regularizaciones/{id_regularizacion}/anular",
+    response_model=RegularizacionHistoricaSalida,
+)
+def anular_regularizacion(
+    id_pegue: int,
+    id_regularizacion: int,
+    datos: AnularRegularizacionEntrada,
+    sesion: SesionActual = Depends(
+        require_permiso_alguno("registrar_cobros", "gestionar_datos_maestros")
+    ),
+    db: Session = Depends(get_db),
+) -> RegularizacionHistoricaSalida:
+    """Anula una regularización histórica conservando el registro para auditoría."""
+    assert sesion.junta_id is not None
+    return servicio_regularizaciones.anular_regularizacion(
+        db, sesion.junta_id, sesion.id_usuario, id_pegue, id_regularizacion, datos
+    )
