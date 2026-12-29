@@ -49,6 +49,9 @@ function control(parcial: Partial<ControlMensual> = {}): ControlMensual {
       monto_adeudado: '1040.00',
     },
     movimientos: [],
+    contabilidad_inicio_anio: 2026,
+    contabilidad_inicio_mes: 12,
+    es_previo_inicio: false,
     es_primer_periodo: true,
     puede_editar_saldo_inicial: true,
     mes_finalizado: true,
@@ -63,11 +66,14 @@ function control(parcial: Partial<ControlMensual> = {}): ControlMensual {
 
 const meses = {
   anio: 2026,
+  contabilidad_inicio_anio: 2026,
+  contabilidad_inicio_mes: 12,
   meses: Array.from({ length: 12 }, (_, i) => ({
     anio: 2026,
     mes: i + 1,
     estado: 'ABIERTO' as const,
     cerrado_en: null,
+    es_previo_inicio: i + 1 < 12,
   })),
 }
 
@@ -308,5 +314,25 @@ describe('ContabilidadPage (CU-05 control y cierre)', () => {
       (l) => l.url.includes('/api/v1/contabilidad/periodos/2026/12/reabrir') && l.metodo === 'POST',
     )
     expect(llamada?.cuerpo).toEqual({ motivo })
+  })
+
+  it('muestra "Iniciar contabilidad en este mes" sin inicio configurado y distingue meses previos', async () => {
+    montar({
+      controlInicial: control({
+        saldo_inicial: null,
+        saldo_final: null,
+        contabilidad_inicio_anio: null,
+        contabilidad_inicio_mes: null,
+        es_previo_inicio: false,
+        es_primer_periodo: true,
+        puede_editar_saldo_inicial: true,
+        mes_anterior_cerrado: true,
+      }),
+    })
+
+    expect(await screen.findByText('Iniciar contabilidad en este mes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Iniciar aquí y guardar saldo' })).toBeInTheDocument()
+    expect(screen.queryByText(/Primero debe cerrarse el mes anterior/)).not.toBeInTheDocument()
+    expect(screen.getAllByText('Previo al inicio').length).toBe(11)
   })
 })

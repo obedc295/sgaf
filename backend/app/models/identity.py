@@ -10,6 +10,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -28,6 +29,17 @@ from app.models.base import Base
 
 class Junta(Base):
     __tablename__ = "juntas"
+    __table_args__ = (
+        CheckConstraint(
+            "contabilidad_inicio_mes IS NULL OR "
+            "(contabilidad_inicio_mes >= 1 AND contabilidad_inicio_mes <= 12)",
+            name="ck_juntas_contabilidad_inicio_mes_rango",
+        ),
+        CheckConstraint(
+            "(contabilidad_inicio_anio IS NULL) = (contabilidad_inicio_mes IS NULL)",
+            name="ck_juntas_contabilidad_inicio_par",
+        ),
+    )
 
     id_junta: Mapped[int] = mapped_column(Integer, primary_key=True)
     nombre: Mapped[str] = mapped_column(Text, nullable=False)
@@ -35,6 +47,8 @@ class Junta(Base):
     telefono: Mapped[str | None] = mapped_column(Text)
     direccion: Mapped[str | None] = mapped_column(Text)
     estado: Mapped[str] = mapped_column(Text, nullable=False, default="ACTIVA")
+    contabilidad_inicio_anio: Mapped[int | None] = mapped_column(Integer)
+    contabilidad_inicio_mes: Mapped[int | None] = mapped_column(Integer)
     creado_en: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

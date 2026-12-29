@@ -32,6 +32,7 @@ from app.models import (
     Concepto,
     Egreso,
     Ingreso,
+    Junta,
     Recibo,
 )
 from app.schemas.egresos import (
@@ -93,26 +94,26 @@ def _mes_finalizado(anio: int, mes: int, hoy: date | None = None) -> bool:
     return referencia > ultimo_dia
 
 
-def _periodo_arranque(db: Session, junta_id: int) -> tuple[int, int] | None:
-    """Primer período histórico de la junta (cierres o movimientos)."""
-    candidatos: list[tuple[int, int]] = []
-    primer_cierre = db.execute(
-        select(CierreMensual.anio, CierreMensual.mes)
-        .where(CierreMensual.junta_id == junta_id)
-        .order_by(CierreMensual.anio, CierreMensual.mes)
-        .limit(1)
-    ).first()
-    if primer_cierre is not None:
-        candidatos.append((int(primer_cierre[0]), int(primer_cierre[1])))
-    primera_ingreso = db.scalar(
-        select(func.min(Ingreso.fecha)).where(Ingreso.junta_id == junta_id)
+def _inicio_contable(db: Session, junta_id: int) -> tuple[int, int] | None:
+    """Mes de inicio contable explícito de la junta (`juntas.contabilidad_inicio_*`)."""
+    junta = db.get(Junta, junta_id)
+    if (
+        junta is None
+        or junta.contabilidad_inicio_anio is None
+        or junta.contabilidad_inicio_mes is None
+    ):
+        return None
+    return (junta.contabilidad_inicio_anio, junta.contabilidad_inicio_mes)
+
+
+def _existe_algun_cierre(db: Session, junta_id: int) -> bool:
+    """True si la junta ya tiene al menos un período CERRADO."""
+    cantidad = db.scalar(
+        select(func.count())
+        .select_from(CierreMensual)
+        .where(CierreMensual.junta_id == junta_id, CierreMensual.cerrado_en.is_not(None))
     )
-    if primera_ingreso is not None:
-        candidatos.append((primera_ingreso.year, primera_ingreso.month))
-    primera_egreso = db.scalar(select(func.min(Egreso.fecha)).where(Egreso.junta_id == junta_id))
-    if primera_egreso is not None:
-        candidatos.append((primera_egreso.year, primera_egreso.month))
-    return min(candidatos) if candidatos else None
+    return bool(cantidad and int(cantidad) > 0)
 
 
 def _tiene_operaciones_periodo(db: Session, junta_id: int, anio: int, mes: int) -> bool:
@@ -272,8 +273,9 @@ def control_mensual(
     previo = _cierre_de(db, junta_id, previo_anio, previo_mes)
     previo_cerrado = previo is not None and previo.cerrado_en is not None
 
-    arranque = _periodo_arranque(db, junta_id)
-    es_primer_periodo = arranque is None or arranque == (anio, mes)
+    inicio_contable = _inicio_contable(db, junta_id)
+    es_previo_inicio = inicio_contable is not None and (anio, mes) < inicio_contable
+    es_primer_periodo = inicio_contable is None or inicio_contable == (anio, mes)
     otro_cerrado = _existe_otro_periodo_con_saldo_o_cierre(
         db, junta_id, anio, mes, solo_cerrados=True
     )
@@ -283,6 +285,8 @@ def control_mensual(
     estado = CERRADO if cierre is not None and cierre.cerrado_en is not None else ABIERTO
     if estado == CERRADO and cierre is not None:
         saldo_inicial: Decimal | None = cierre.saldo_inicial
+    elif es_previo_inicio:
+        saldo_inicial = None
     elif previo_cerrado and previo is not None and previo.saldo_final is not None:
         saldo_inicial = previo.saldo_final
     elif cierre is not None:
@@ -302,10 +306,10 @@ def control_mensual(
 
     mes_finalizado = _mes_finalizado(anio, mes)
     puede_editar_saldo_inicial = (
-        estado == ABIERTO and es_primer_periodo and not otro_cerrado
+        estado == ABIERTO and not es_previo_inicio and es_primer_periodo and not otro_cerrado
     )
 
-    if es_primer_periodo:
+    if es_previo_inicio or es_primer_periodo:
         mes_anterior_cerrado = True
         mes_anterior_periodo: str | None = None
     else:
@@ -316,9 +320,19 @@ def control_mensual(
 
     motivo_bloqueo_cierre: str | None = None
     if estado == ABIERTO:
-        if not mes_finalizado:
+        if es_previo_inicio and inicio_contable is not None:
+            motivo_bloqueo_cierre = (
+                f"{_periodo(anio, mes)} es anterior al inicio contable "
+                f"({_periodo(inicio_contable[0], inicio_contable[1])}). No se cierra."
+            )
+        elif not mes_finalizado:
             motivo_bloqueo_cierre = (
                 f"No se puede cerrar {_periodo(anio, mes)}: el mes aún no ha finalizado."
+            )
+        elif inicio_contable is None:
+            motivo_bloqueo_cierre = (
+                f"Inicie la contabilidad y registre el saldo inicial de {_periodo(anio, mes)} "
+                "antes de cerrar el mes."
             )
         elif not mes_anterior_cerrado:
             motivo_bloqueo_cierre = (
@@ -363,6 +377,9 @@ def control_mensual(
         notas_aclaratorias=cierre.notas_aclaratorias if cierre is not None else None,
         abonados=mora.resumen_abonados(db, junta_id),
         movimientos=movimientos,
+        contabilidad_inicio_anio=inicio_contable[0] if inicio_contable else None,
+        contabilidad_inicio_mes=inicio_contable[1] if inicio_contable else None,
+        es_previo_inicio=es_previo_inicio,
         es_primer_periodo=es_primer_periodo,
         puede_editar_saldo_inicial=puede_editar_saldo_inicial,
         mes_finalizado=mes_finalizado,
@@ -375,8 +392,9 @@ def control_mensual(
 
 
 def estados_meses(db: Session, junta_id: int, anio: int) -> EstadosMesesSalida:
-    """CU-05 paso 1: estado (abierto/cerrado) de los meses del año."""
+    """CU-05 paso 1: estado (abierto/cerrado/previo al inicio) de los meses del año."""
     _rango(anio, 1)
+    inicio_contable = _inicio_contable(db, junta_id)
     por_mes = {
         c.mes: c
         for c in db.execute(
@@ -391,66 +409,68 @@ def estados_meses(db: Session, junta_id: int, anio: int) -> EstadosMesesSalida:
     for mes in range(1, 13):
         cierre = por_mes.get(mes)
         cerrado = cierre is not None and cierre.cerrado_en is not None
+        es_previo = inicio_contable is not None and (anio, mes) < inicio_contable
         meses.append(
             EstadoMes(
                 anio=anio,
                 mes=mes,
                 estado=CERRADO if cerrado else ABIERTO,
                 cerrado_en=cierre.cerrado_en if cerrado and cierre is not None else None,
+                es_previo_inicio=es_previo,
             )
         )
-    return EstadosMesesSalida(anio=anio, meses=meses)
+    return EstadosMesesSalida(
+        anio=anio,
+        contabilidad_inicio_anio=inicio_contable[0] if inicio_contable else None,
+        contabilidad_inicio_mes=inicio_contable[1] if inicio_contable else None,
+        meses=meses,
+    )
 
 
 def establecer_saldo_inicial(
     db: Session, junta_id: int, id_usuario: int, datos: SaldoInicialEntrada
 ) -> ControlMensualSalida:
-    """CU-05 2d: la junta digita el saldo inicial SOLO en el primer período (D-053).
+    """CU-05 2d: fija el mes de inicio contable (si falta) y su saldo inicial.
 
-    Se rechaza con 409 si el período ya está cerrado o si no es el primer
-    período histórico de la junta (cuando existe otro período cerrado, con
-    `saldo_inicial` fijado o movimientos en un mes anterior).
+    - Si la junta aún no tiene `contabilidad_inicio_*` ni cierres, este mes
+      pasa a ser el inicio contable explícito de la junta.
+    - Si ya tiene inicio contable fijado, solo se permite editar el saldo en
+      ese mismo mes mientras siga ABIERTO y no haya ningún mes CERRADO.
+    - Cualquier otro mes (anterior o posterior al inicio) responde 409.
     """
     _rango(datos.anio, datos.mes)
     # R5: un mes cerrado no admite cambios.
     comunes.mes_abierto(db, junta_id, date(datos.anio, datos.mes, 1))
 
+    junta = db.get(Junta, junta_id)
+    if junta is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Junta no encontrada.")
+
+    if _existe_algun_cierre(db, junta_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Ya existe un período cerrado en la junta; el inicio contable y el saldo "
+                "inicial ya son inmutables."
+            ),
+        )
+
+    inicio_contable = _inicio_contable(db, junta_id)
+    fijando_inicio = False
+    if inicio_contable is None:
+        junta.contabilidad_inicio_anio = datos.anio
+        junta.contabilidad_inicio_mes = datos.mes
+        fijando_inicio = True
+    elif (datos.anio, datos.mes) != inicio_contable:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "El saldo inicial solo puede registrarse en el mes de inicio contable "
+                f"de la junta ({_periodo(inicio_contable[0], inicio_contable[1])})."
+            ),
+        )
+
     cierre = _cierre_de(db, junta_id, datos.anio, datos.mes)
-    arranque = _periodo_arranque(db, junta_id)
-
-    if arranque is not None and (datos.anio, datos.mes) != arranque:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "El saldo inicial solo puede registrarse en el primer período histórico "
-                f"de la junta ({_periodo(arranque[0], arranque[1])}). "
-                f"En {_periodo(datos.anio, datos.mes)} se hereda automáticamente "
-                "del cierre anterior."
-            ),
-        )
-
-    if _existe_otro_periodo_con_saldo_o_cierre(
-        db, junta_id, datos.anio, datos.mes, solo_cerrados=True
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "Ya existe un período cerrado en la junta; el saldo inicial no puede "
-                "modificarse manualmente."
-            ),
-        )
-
-    if cierre is None and _existe_otro_periodo_con_saldo_o_cierre(
-        db, junta_id, datos.anio, datos.mes, solo_cerrados=False
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "Ya existe otro período con saldo inicial registrado. "
-                "Solo el primer período histórico admite saldo inicial manual."
-            ),
-        )
-
     anterior: Decimal | None = None
     if cierre is None:
         cierre = CierreMensual(
@@ -476,6 +496,7 @@ def establecer_saldo_inicial(
             "periodo": _periodo(datos.anio, datos.mes),
             "anterior": str(anterior),
             "nuevo": str(datos.saldo),
+            "fija_inicio_contable": fijando_inicio,
         },
     )
     db.commit()
@@ -483,13 +504,13 @@ def establecer_saldo_inicial(
 
 
 def _meses_previos_abiertos(db: Session, junta_id: int, anio: int, mes: int) -> list[str]:
-    """D-054: desde el mes de arranque de la junta hasta el anterior al cierre."""
-    arranque = _periodo_arranque(db, junta_id)
-    if arranque is None or arranque >= (anio, mes):
+    """D-054: desde el mes de inicio contable explícito hasta el anterior al cierre."""
+    inicio_contable = _inicio_contable(db, junta_id)
+    if inicio_contable is None or inicio_contable >= (anio, mes):
         return []
 
     abiertos: list[str] = []
-    cursor = arranque
+    cursor = inicio_contable
     while cursor < (anio, mes):
         cierre = _cierre_de(db, junta_id, cursor[0], cursor[1])
         if cierre is None or cierre.cerrado_en is None:
@@ -501,6 +522,16 @@ def _meses_previos_abiertos(db: Session, junta_id: int, anio: int, mes: int) -> 
 def cerrar_mes(db: Session, junta_id: int, id_usuario: int, datos: CierreEntrada) -> CierreSalida:
     """CU-05 2e: congela el mes finalizado, traslada el saldo y bloquea el período (R5)."""
     _rango(datos.anio, datos.mes)
+    inicio_contable = _inicio_contable(db, junta_id)
+    if inicio_contable is not None and (datos.anio, datos.mes) < inicio_contable:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"{_periodo(datos.anio, datos.mes)} es anterior al inicio contable "
+                f"({_periodo(inicio_contable[0], inicio_contable[1])}) y no se puede cerrar."
+            ),
+        )
+
     hoy = _fecha_actual()
     if not _mes_finalizado(datos.anio, datos.mes, hoy):
         raise HTTPException(
@@ -508,6 +539,15 @@ def cerrar_mes(db: Session, junta_id: int, id_usuario: int, datos: CierreEntrada
             detail=(
                 f"No se puede cerrar {_periodo(datos.anio, datos.mes)}: el mes aún no ha "
                 f"finalizado (hoy es {hoy.isoformat()})."
+            ),
+        )
+
+    if inicio_contable is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Inicie la contabilidad y registre el saldo inicial de "
+                f"{_periodo(datos.anio, datos.mes)} antes de cerrar el mes."
             ),
         )
 
@@ -529,9 +569,15 @@ def cerrar_mes(db: Session, junta_id: int, id_usuario: int, datos: CierreEntrada
             ),
         )
 
+    es_mes_inicio = (datos.anio, datos.mes) == inicio_contable
     prev_anio, prev_mes = _mes_anterior(datos.anio, datos.mes)
     previo = _cierre_de(db, junta_id, prev_anio, prev_mes)
-    if previo is not None and previo.cerrado_en is not None and previo.saldo_final is not None:
+    if (
+        not es_mes_inicio
+        and previo is not None
+        and previo.cerrado_en is not None
+        and previo.saldo_final is not None
+    ):
         saldo_inicial_heredado = previo.saldo_final
         if cierre is None:
             cierre = CierreMensual(
@@ -627,6 +673,15 @@ def reabrir_mes(
     `REABRIR_PERIODO_CONTABLE`.
     """
     _rango(anio, mes)
+    inicio_contable = _inicio_contable(db, junta_id)
+    if inicio_contable is not None and (anio, mes) < inicio_contable:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"{_periodo(anio, mes)} es anterior al inicio contable "
+                f"({_periodo(inicio_contable[0], inicio_contable[1])}) y no se puede reabrir."
+            ),
+        )
     cierre = _cierre_de(db, junta_id, anio, mes)
     if cierre is None or cierre.cerrado_en is None:
         raise HTTPException(

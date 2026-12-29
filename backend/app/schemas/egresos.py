@@ -185,6 +185,9 @@ class ControlMensualSalida(BaseModel):
     notas_aclaratorias: str | None
     abonados: ResumenAbonados
     movimientos: list[MovimientoControl] = Field(default_factory=list)
+    contabilidad_inicio_anio: int | None = None
+    contabilidad_inicio_mes: int | None = None
+    es_previo_inicio: bool = False
     es_primer_periodo: bool = False
     puede_editar_saldo_inicial: bool = False
     mes_finalizado: bool = False
@@ -200,12 +203,15 @@ class EstadoMes(BaseModel):
     mes: int
     estado: str
     cerrado_en: datetime | None
+    es_previo_inicio: bool = False
 
 
 class EstadosMesesSalida(BaseModel):
     """Estado (abierto/cerrado) de los meses de un año (CU-05 paso 1)."""
 
     anio: int
+    contabilidad_inicio_anio: int | None = None
+    contabilidad_inicio_mes: int | None = None
     meses: list[EstadoMes]
 
 

@@ -39,6 +39,9 @@ export interface ControlMensual {
   notas_aclaratorias: string | null
   abonados: ResumenAbonados
   movimientos: MovimientoControl[]
+  contabilidad_inicio_anio?: number | null
+  contabilidad_inicio_mes?: number | null
+  es_previo_inicio?: boolean
   es_primer_periodo?: boolean
   puede_editar_saldo_inicial?: boolean
   mes_finalizado?: boolean
@@ -54,10 +57,13 @@ export interface EstadoMes {
   mes: number
   estado: 'ABIERTO' | 'CERRADO'
   cerrado_en: string | null
+  es_previo_inicio?: boolean
 }
 
 export interface EstadosMeses {
   anio: number
+  contabilidad_inicio_anio?: number | null
+  contabilidad_inicio_mes?: number | null
   meses: EstadoMes[]
 }
 

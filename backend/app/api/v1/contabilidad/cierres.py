@@ -5,8 +5,9 @@ Escritura con `gestionar_cierres`; lectura también para `ver_informes`.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Path, Query, status
 from datetime import date
+
+from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db

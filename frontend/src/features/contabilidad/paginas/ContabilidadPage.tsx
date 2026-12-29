@@ -106,6 +106,18 @@ export function ContabilidadPage() {
             {meses.data.meses.map((m) => {
               const activo = mes === m.mes
               const cerrado = m.estado === 'CERRADO'
+              const previo = Boolean(m.es_previo_inicio)
+              const etiqueta = previo ? 'Previo al inicio' : cerrado ? 'Cerrado' : 'Abierto'
+              const estiloBadge = previo
+                ? 'border border-slate-200 bg-slate-100 text-slate-500'
+                : cerrado
+                  ? 'border border-slate-300 bg-slate-100 text-slate-700'
+                  : 'border border-teal-200 bg-teal-50 text-teal-800'
+              const estiloPunto = previo
+                ? 'bg-slate-400'
+                : cerrado
+                  ? 'bg-slate-500'
+                  : 'bg-teal-600'
               return (
                 <li key={m.mes}>
                   <button
@@ -115,24 +127,19 @@ export function ContabilidadPage() {
                     className={`flex w-full flex-col gap-1 rounded-lg border p-3 text-left transition ${
                       activo
                         ? 'border-teal-600 bg-teal-50'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        : previo
+                          ? 'border-slate-200 bg-slate-50/70 opacity-80 hover:border-slate-300'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
                     }`}
                   >
                     <span className="text-sm font-semibold capitalize text-slate-900">
                       {nombreMes(m.mes)}
                     </span>
                     <span
-                      className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
-                        cerrado
-                          ? 'border border-slate-300 bg-slate-100 text-slate-700'
-                          : 'border border-teal-200 bg-teal-50 text-teal-800'
-                      }`}
+                      className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${estiloBadge}`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className={`size-1.5 rounded-full ${cerrado ? 'bg-slate-500' : 'bg-teal-600'}`}
-                      />
-                      {cerrado ? 'Cerrado' : 'Abierto'}
+                      <span aria-hidden="true" className={`size-1.5 rounded-full ${estiloPunto}`} />
+                      {etiqueta}
                     </span>
                   </button>
                 </li>
@@ -218,8 +225,11 @@ function PanelControl({
   const [errorDescarga, setErrorDescarga] = useState<string | null>(null)
   const guardarSaldo = useEstablecerSaldoInicial()
   const cerrado = control.estado === 'CERRADO'
+  const esPrevioInicio = Boolean(control.es_previo_inicio)
+  const sinInicioConfigurado =
+    control.contabilidad_inicio_anio === null || control.contabilidad_inicio_anio === undefined
   const puedeEditarSaldoInicial =
-    puedeEscribir && !cerrado && Boolean(control.puede_editar_saldo_inicial)
+    puedeEscribir && !cerrado && !esPrevioInicio && Boolean(control.puede_editar_saldo_inicial)
   const motivoBloqueoCierre =
     control.motivo_bloqueo_cierre ??
     (control.saldo_inicial === null
@@ -291,7 +301,22 @@ function PanelControl({
 
       <AlertaError mensaje={errorDescarga} />
 
-      {!cerrado && control.mes_anterior_cerrado === false && (
+      {esPrevioInicio && (
+        <div
+          role="status"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700"
+        >
+          <p className="font-medium">
+            Este período es anterior al inicio contable de la junta.
+          </p>
+          <p className="mt-0.5 text-xs text-slate-600">
+            No requiere saldo inicial ni cierre mensual; los movimientos mostrados son solo de
+            consulta histórica.
+          </p>
+        </div>
+      )}
+
+      {!cerrado && !esPrevioInicio && !sinInicioConfigurado && control.mes_anterior_cerrado === false && (
         <div
           role="status"
           className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
@@ -311,6 +336,17 @@ function PanelControl({
           onSubmit={alGuardarSaldo}
           className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:flex-wrap sm:items-end"
         >
+          {sinInicioConfigurado && (
+            <div className="w-full">
+              <p className="text-sm font-semibold text-slate-900">
+                Iniciar contabilidad en este mes
+              </p>
+              <p className="mt-0.5 text-xs text-slate-700">
+                Al guardar el saldo inicial, {control.periodo} quedará fijado como el primer mes
+                contable de la junta. Los meses anteriores se marcarán como previos al inicio.
+              </p>
+            </div>
+          )}
           <div className="min-w-0 flex-1 sm:min-w-52">
             <label
               htmlFor="saldo-inicial"
@@ -333,14 +369,18 @@ function PanelControl({
             disabled={guardarSaldo.isPending || saldo.trim() === ''}
             className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
           >
-            {guardarSaldo.isPending ? 'Guardando…' : 'Guardar saldo inicial'}
+            {guardarSaldo.isPending
+              ? 'Guardando…'
+              : sinInicioConfigurado
+                ? 'Iniciar aquí y guardar saldo'
+                : 'Guardar saldo inicial'}
           </button>
           <p className="w-full text-xs text-slate-600">
-            Solo se registra en el primer período histórico de la junta. Sin este saldo no se puede
+            Solo se registra en el mes de inicio contable de la junta. Sin este saldo no se puede
             cerrar el mes ni mostrar el saldo final.
           </p>
         </form>
-      ) : (
+      ) : !esPrevioInicio ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-xs font-semibold uppercase text-slate-500">Saldo inicial</p>
@@ -371,7 +411,7 @@ function PanelControl({
             </p>
           </div>
         </div>
-      )}
+      ) : null}
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Movimiento
@@ -402,7 +442,7 @@ function PanelControl({
         </div>
       )}
 
-      {!cerrado && puedeEscribir && (
+      {!cerrado && !esPrevioInicio && puedeEscribir && (
         <div className="flex flex-col items-end gap-1.5">
           <button
             type="button"
