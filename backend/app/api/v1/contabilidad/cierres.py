@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -18,6 +18,8 @@ from app.schemas.egresos import (
     CierreSalida,
     ControlMensualSalida,
     EstadosMesesSalida,
+    ReaperturaEntrada,
+    ReaperturaSalida,
     SaldoInicialEntrada,
 )
 from app.services.contabilidad import cierres as servicio
@@ -61,9 +63,20 @@ def establecer_saldo_inicial(
     sesion: SesionActual = Depends(ESCRITURA),
     db: Session = Depends(get_db),
 ) -> ControlMensualSalida:
-    """CU-05 2d: la junta digita el saldo inicial del primer período (D-053)."""
+    """CU-05 2d: la junta digita o actualiza el saldo inicial del mes de inicio (D-053)."""
     assert sesion.junta_id is not None
     return servicio.establecer_saldo_inicial(db, sesion.junta_id, sesion.id_usuario, datos)
+
+
+@router.put("/contabilidad/inicio-contable", response_model=ControlMensualSalida)
+def cambiar_inicio_contable(
+    datos: SaldoInicialEntrada,
+    sesion: SesionActual = Depends(ESCRITURA),
+    db: Session = Depends(get_db),
+) -> ControlMensualSalida:
+    """Reubica el mes de inicio contable mientras no exista ningún período cerrado."""
+    assert sesion.junta_id is not None
+    return servicio.cambiar_inicio_contable(db, sesion.junta_id, sesion.id_usuario, datos)
 
 
 @router.post(
@@ -81,6 +94,20 @@ def cerrar_mes(
     return servicio.cerrar_mes(db, sesion.junta_id, sesion.id_usuario, datos)
 
 
+@router.post(
+    "/contabilidad/periodos/{anio}/{mes}/reabrir",
+    response_model=ReaperturaSalida,
+)
+def reabrir_mes(
+    datos: ReaperturaEntrada,
+    anio: int = Path(..., ge=1900, le=2200),
+    mes: int = Path(..., ge=1, le=12),
+    sesion: SesionActual = Depends(ESCRITURA),
+    db: Session = Depends(get_db),
+) -> ReaperturaSalida:
+    """Reabre el último mes cerrado (permiso `gestionar_cierres`: TESORERIA/ADMIN_JUNTA)."""
+    assert sesion.junta_id is not None
+    return servicio.reabrir_mes(db, sesion.junta_id, sesion.id_usuario, anio, mes, datos)
 @router.get(
     "/contabilidad/regularizaciones",
     response_model=RegularizacionesReporteSalida,

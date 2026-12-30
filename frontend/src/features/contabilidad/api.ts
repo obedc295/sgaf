@@ -9,7 +9,9 @@ import type {
   ControlMensual,
   CierreSalida,
   DatosCierre,
+  DatosReapertura,
   EstadosMeses,
+  ReaperturaSalida,
   SaldoInicial,
 } from './tipos'
 
@@ -28,6 +30,20 @@ export function establecerSaldoInicial(datos: SaldoInicial): Promise<ControlMens
   })
 }
 
+export function cambiarInicioContable(datos: SaldoInicial): Promise<ControlMensual> {
+  return api<ControlMensual>('/api/v1/contabilidad/inicio-contable', {
+    metodo: 'PUT',
+    cuerpo: datos,
+  })
+}
+
 export function cerrarMes(datos: DatosCierre): Promise<CierreSalida> {
   return api<CierreSalida>('/api/v1/contabilidad/cierres', { metodo: 'POST', cuerpo: datos })
+}
+
+export function reabrirMes(datos: DatosReapertura): Promise<ReaperturaSalida> {
+  return api<ReaperturaSalida>(`/api/v1/contabilidad/periodos/${datos.anio}/${datos.mes}/reabrir`, {
+    metodo: 'POST',
+    cuerpo: { motivo: datos.motivo },
+  })
 }

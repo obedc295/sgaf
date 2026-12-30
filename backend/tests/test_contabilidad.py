@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.main import app
-from app.models import EstadoPegue, Junta, Lugar, Persona, Rol, Usuario, UsuarioJunta
+from app.models import Auditoria, EstadoPegue, Junta, Lugar, Persona, Rol, Usuario, UsuarioJunta
 from app.services.cobros import comunes
 
 HOY = date.today()
@@ -356,27 +356,59 @@ def test_anulacion_de_egreso_y_bloqueo_del_mes_cerrado(
     )
     assert repetido.status_code == 409
 
-    # Cierre del mes en curso: primero el saldo inicial, luego el cierre.
-    saldo = cliente.post(
+    # Cierre de un mes ya finalizado: usamos el mes anterior (R5 y regla de cierre finalizado).
+    mes_cerrar = _mes_atras(1)
+    fecha_cerrar = date(mes_cerrar[0], mes_cerrar[1], 15)
+    egreso_mes_cerrar = _crear_egreso(
+        cliente,
+        headers,
+        id_concepto=id_concepto,
+        id_tipo_comprobante=id_tipo,
+        monto="75.00",
+        fecha=fecha_cerrar,
+    )
+    assert egreso_mes_cerrar.status_code == 201
+    id_egreso_mes_cerrar = egreso_mes_cerrar.json()["id_egreso"]
+
+    # No se puede cerrar el mes en curso ni un mes futuro (409).
+    saldo_inicial = cliente.post(
         "/api/v1/contabilidad/saldo-inicial",
-        json={"anio": HOY.year, "mes": HOY.month, "saldo": "500.00"},
+        json={"anio": mes_cerrar[0], "mes": mes_cerrar[1], "saldo": "500.00"},
         headers=headers,
     )
-    assert saldo.status_code == 200, saldo.text
+    assert saldo_inicial.status_code == 200, saldo_inicial.text
+    cierre_en_curso = cliente.post(
+        "/api/v1/contabilidad/cierres",
+        json={"anio": HOY.year, "mes": HOY.month},
+        headers=headers,
+    )
+    assert cierre_en_curso.status_code == 409
+    assert "finalizado" in cierre_en_curso.json()["detail"].lower()
+
     cierre = cliente.post(
         "/api/v1/contabilidad/cierres",
-        json={"anio": HOY.year, "mes": HOY.month, "notas_aclaratorias": "Cierre de prueba"},
+        json={
+            "anio": mes_cerrar[0],
+            "mes": mes_cerrar[1],
+            "notas_aclaratorias": "Cierre de prueba",
+        },
         headers=headers,
     )
     assert cierre.status_code == 201, cierre.text
     assert Decimal(str(cierre.json()["saldo_final"])) == Decimal("425")
 
     # R5: ni registrar ni anular operaciones con fecha en el mes cerrado.
-    nuevo = _crear_egreso(cliente, headers, id_concepto=id_concepto, id_tipo_comprobante=id_tipo)
+    nuevo = _crear_egreso(
+        cliente,
+        headers,
+        id_concepto=id_concepto,
+        id_tipo_comprobante=id_tipo,
+        fecha=fecha_cerrar,
+    )
     assert nuevo.status_code == 409
     assert "cerrado" in nuevo.json()["detail"].lower()
     anular_cerrado = cliente.post(
-        f"/api/v1/egresos/{id_cerrar}/anular",
+        f"/api/v1/egresos/{id_egreso_mes_cerrar}/anular",
         json={"motivo": "Se anula tras el cierre"},
         headers=headers,
     )
@@ -386,10 +418,13 @@ def test_anulacion_de_egreso_y_bloqueo_del_mes_cerrado(
     # Un comprobante del mes cerrado tampoco admite cambios (R5).
     comprobante = cliente.post(
         "/api/v1/comprobantes",
-        json={"id_tipo_comprobante": id_tipo, "fecha": HOY.isoformat()},
+        json={"id_tipo_comprobante": id_tipo, "fecha": fecha_cerrar.isoformat()},
         headers=headers,
     )
     assert comprobante.status_code == 409
+
+    # El egreso del mes en curso (abierto) sigue sin afectarse.
+    assert id_cerrar > 0
 
 
 # --------------------------------------------- control mensual y cierre
@@ -400,13 +435,19 @@ def test_control_mensual_calcula_el_saldo_y_el_cierre_traslada(
     engine: Engine,
     datos_base: dict[str, dict[str, int]],
 ) -> None:
-    """CU-05 2d/2e: saldo inicial digitado, totales y traslado al mes siguiente."""
+    """CU-05 2d/2e: saldo inicial único, cierre secuencial y traslado al mes siguiente."""
     ids = _junta_propia(engine)
     headers = _sesion(cliente, engine, ids)
     id_tipo = _tipo_comprobante(cliente, headers)
     id_concepto = _concepto_egreso(cliente, headers)
 
-    # Ingreso del mes en curso: alta + tarifa + mensualidad + cobro (L 130).
+    # Dos meses ya finalizados consecutivos: M1 (arranque) y M2.
+    m1 = _mes_atras(2)
+    m2 = _mes_atras(1)
+    fecha_m1 = date(m1[0], m1[1], 10)
+    fecha_m2 = date(m2[0], m2[1], 10)
+
+    # Ingreso en M2: alta + tarifa + mensualidad + cobro (L 130).
     alta = cliente.post(
         "/api/v1/abonados",
         json={
@@ -415,7 +456,7 @@ def test_control_mensual_calcula_el_saldo_y_el_cierre_traslada(
             "num_personas": 3,
             "id_lugar": ids["id_lugar"],
             "costo_conexion": "1500.00",
-            "fecha_instalacion": "2026-01-15",
+            "fecha_instalacion": "2025-01-15",
         },
         headers=headers,
     )
@@ -427,21 +468,21 @@ def test_control_mensual_calcula_el_saldo_y_el_cierre_traslada(
             "descripcion": f"Tarifa Conta {_sufijo()}",
             "cargo_base": "100.00",
             "valor_x_persona": "10.00",
-            "vigente_desde": "2026-01-01",
+            "vigente_desde": "2025-01-01",
         },
         headers=headers,
     )
     assert tarifa.status_code == 201, tarifa.text
     generadas = cliente.post(
         "/api/v1/mensualidades/generar",
-        json={"anio": HOY.year, "mes": HOY.month},
+        json={"anio": m2[0], "mes": m2[1]},
         headers=headers,
     )
     assert generadas.status_code == 201, generadas.text
     pendientes = cliente.get(
         "/api/v1/cobros/pendientes", params={"id_pegue": id_pegue}, headers=headers
     ).json()["pendientes"]
-    periodo = next((p for p in pendientes if p["anio"] == HOY.year and p["mes"] == HOY.month), None)
+    periodo = next((p for p in pendientes if p["anio"] == m2[0] and p["mes"] == m2[1]), None)
     assert periodo is not None
     cobro = cliente.post(
         "/api/v1/cobros",
@@ -450,121 +491,131 @@ def test_control_mensual_calcula_el_saldo_y_el_cierre_traslada(
             "mensualidades": [periodo["id_mensualidad"]],
             "adelantados": 0,
             "nombre_pagador": "Pagador de Prueba",
-            "fecha": HOY.isoformat(),
+            "fecha": fecha_m2.isoformat(),
         },
         headers=headers,
     )
     assert cobro.status_code == 201, cobro.text
 
-    # Sin saldo inicial todavía el control no puede cerrar el saldo.
-    previo = _mes_atras(1)
-    egreso_previo = _crear_egreso(
+    # Egreso en M1 (L 200).
+    egreso_m1 = _crear_egreso(
         cliente,
         headers,
         id_concepto=id_concepto,
         id_tipo_comprobante=id_tipo,
-        fecha=date(previo[0], previo[1], 1),
+        fecha=fecha_m1,
     )
-    assert egreso_previo.status_code == 201, egreso_previo.text
+    assert egreso_m1.status_code == 201, egreso_m1.text
 
-    control = cliente.get(
+    # Antes de fijar inicio contable, M1 puede recibir el saldo inicial y quedar como inicio.
+    control_m1 = cliente.get(
         "/api/v1/contabilidad/control-mensual",
-        params={"anio": HOY.year, "mes": HOY.month},
-        headers=headers,
-    )
-    assert control.status_code == 200, control.text
-    vista = control.json()
-    assert vista["estado"] == "ABIERTO"
-    assert vista["saldo_inicial"] is None
-    assert vista["saldo_final"] is None
-    assert vista["abonados"]["total_conexiones"] == 1
-
-    # La junta digita el saldo inicial del primer período (D-053).
-    saldo = cliente.post(
-        "/api/v1/contabilidad/saldo-inicial",
-        json={"anio": HOY.year, "mes": HOY.month, "saldo": "1000.00"},
-        headers=headers,
-    )
-    assert saldo.status_code == 200, saldo.text
-
-    # Egreso del mes en curso: L 200.
-    egreso = _crear_egreso(cliente, headers, id_concepto=id_concepto, id_tipo_comprobante=id_tipo)
-    assert egreso.status_code == 201, egreso.text
-
-    control = cliente.get(
-        "/api/v1/contabilidad/control-mensual",
-        params={"anio": HOY.year, "mes": HOY.month},
+        params={"anio": m1[0], "mes": m1[1]},
         headers=headers,
     ).json()
-    assert Decimal(str(control["saldo_inicial"])) == Decimal("1000")
-    assert Decimal(str(control["ingresos"]["vigentes_monto"])) == Decimal("130")
-    assert control["ingresos"]["vigentes_cantidad"] == 1
-    assert Decimal(str(control["egresos"]["vigentes_monto"])) == Decimal("200")
-    # saldo_final = saldo_inicial + ingresos vigentes − egresos vigentes.
-    assert Decimal(str(control["saldo_final"])) == Decimal("930")
+    assert control_m1["es_primer_periodo"] is True
+    assert control_m1["puede_editar_saldo_inicial"] is True
+    assert control_m1["contabilidad_inicio_anio"] is None
+    assert control_m1["estado"] == "ABIERTO"
 
-    # Anular el egreso cambia el saldo del período (sigue sin borrarse).
+    saldo_m1 = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "500.00"},
+        headers=headers,
+    )
+    assert saldo_m1.status_code == 200, saldo_m1.text
+    assert saldo_m1.json()["contabilidad_inicio_anio"] == m1[0]
+    assert saldo_m1.json()["contabilidad_inicio_mes"] == m1[1]
+
+    # Una vez fijado el inicio en M1, saldo inicial en M2 → 409.
+    saldo_m2_rechazado = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m2[0], "mes": m2[1], "saldo": "1000.00"},
+        headers=headers,
+    )
+    assert saldo_m2_rechazado.status_code == 409
+
+    # No se puede cerrar M2 con M1 abierto (D-054).
+    cierre_prematuro = cliente.post(
+        "/api/v1/contabilidad/cierres",
+        json={"anio": m2[0], "mes": m2[1]},
+        headers=headers,
+    )
+    assert cierre_prematuro.status_code == 409
+    assert "Debe cerrar" in cierre_prematuro.json()["detail"]
+
+    # Cerrar M1: saldo_final = 500 - 200 = 300.
+    cierre_m1 = cliente.post(
+        "/api/v1/contabilidad/cierres",
+        json={"anio": m1[0], "mes": m1[1]},
+        headers=headers,
+    )
+    assert cierre_m1.status_code == 201, cierre_m1.text
+    assert Decimal(str(cierre_m1.json()["saldo_final"])) == Decimal("300")
+
+    # M1 ya cerrado no permite modificar saldo inicial.
+    saldo_m1_cerrado = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "700.00"},
+        headers=headers,
+    )
+    assert saldo_m1_cerrado.status_code == 409
+
+    # M2 hereda automáticamente saldo_inicial = 300.
+    vista_m2 = cliente.get(
+        "/api/v1/contabilidad/control-mensual",
+        params={"anio": m2[0], "mes": m2[1]},
+        headers=headers,
+    ).json()
+    assert Decimal(str(vista_m2["saldo_inicial"])) == Decimal("300")
+    assert vista_m2["puede_editar_saldo_inicial"] is False
+    assert vista_m2["abonados"]["total_conexiones"] == 1
+
+    # Egreso en M2: L 200, luego se anula.
+    egreso_m2 = _crear_egreso(
+        cliente,
+        headers,
+        id_concepto=id_concepto,
+        id_tipo_comprobante=id_tipo,
+        fecha=fecha_m2,
+    )
+    assert egreso_m2.status_code == 201, egreso_m2.text
     anulado = cliente.post(
-        f"/api/v1/egresos/{egreso.json()['id_egreso']}/anular",
+        f"/api/v1/egresos/{egreso_m2.json()['id_egreso']}/anular",
         json={"motivo": "Registro equivocado del mes"},
         headers=headers,
     )
     assert anulado.status_code == 200, anulado.text
-    control = cliente.get(
+
+    vista_m2 = cliente.get(
         "/api/v1/contabilidad/control-mensual",
-        params={"anio": HOY.year, "mes": HOY.month},
+        params={"anio": m2[0], "mes": m2[1]},
         headers=headers,
     ).json()
-    assert Decimal(str(control["egresos"]["vigentes_monto"])) == Decimal("0")
-    assert Decimal(str(control["egresos"]["anulados_monto"])) == Decimal("200")
-    assert Decimal(str(control["saldo_final"])) == Decimal("1130")
+    assert Decimal(str(vista_m2["egresos"]["vigentes_monto"])) == Decimal("0")
+    assert Decimal(str(vista_m2["egresos"]["anulados_monto"])) == Decimal("200")
+    # saldo_final = 300 + 130 - 0 = 430.
+    assert Decimal(str(vista_m2["saldo_final"])) == Decimal("430")
 
-    # No se puede cerrar el mes con un mes anterior abierto (D-054).
-    cierre_prematuro = cliente.post(
+    # Cerrar M2 y trasladar saldo a M3 (mes en curso).
+    cierre_m2 = cliente.post(
         "/api/v1/contabilidad/cierres",
-        json={"anio": HOY.year, "mes": HOY.month},
+        json={"anio": m2[0], "mes": m2[1], "notas_aclaratorias": "Sin observaciones"},
         headers=headers,
     )
-    assert cierre_prematuro.status_code == 409
-    assert "anteriores" in cierre_prematuro.json()["detail"]
+    assert cierre_m2.status_code == 201, cierre_m2.text
+    assert Decimal(str(cierre_m2.json()["saldo_final"])) == Decimal("430")
+    sig_anio, sig_mes = _mes_siguiente(m2[0], m2[1])
+    assert cierre_m2.json()["trasladado_a"] == comunes.periodo_anio_mes(sig_anio, sig_mes)
 
-    # Se cierra primero el mes anterior (saldo inicial del período previo).
-    saldo_previo = cliente.post(
-        "/api/v1/contabilidad/saldo-inicial",
-        json={"anio": previo[0], "mes": previo[1], "saldo": "500.00"},
-        headers=headers,
-    )
-    assert saldo_previo.status_code == 200, saldo_previo.text
-    cierre_previo = cliente.post(
-        "/api/v1/contabilidad/cierres",
-        json={"anio": previo[0], "mes": previo[1]},
-        headers=headers,
-    )
-    assert cierre_previo.status_code == 201, cierre_previo.text
-    # saldo_final del mes anterior = 500 − 200 (el egreso fechado allí).
-    assert Decimal(str(cierre_previo.json()["saldo_final"])) == Decimal("300")
-
-    # Ahora sí se cierra el mes en curso y traslada su saldo final.
-    cierre = cliente.post(
-        "/api/v1/contabilidad/cierres",
-        json={"anio": HOY.year, "mes": HOY.month, "notas_aclaratorias": "Sin observaciones"},
-        headers=headers,
-    )
-    assert cierre.status_code == 201, cierre.text
-    datos_cierre = cierre.json()
-    assert Decimal(str(datos_cierre["saldo_final"])) == Decimal("1130")
-    sig_anio, sig_mes = _mes_siguiente(HOY.year, HOY.month)
-    assert datos_cierre["trasladado_a"] == comunes.periodo_anio_mes(sig_anio, sig_mes)
-
-    # El mes siguiente nace con el saldo trasladado y sigue abierto.
+    # M3 nace con saldo trasladado = 430 y no permite digitar saldo inicial.
     siguiente = cliente.get(
         "/api/v1/contabilidad/control-mensual",
         params={"anio": sig_anio, "mes": sig_mes},
         headers=headers,
     ).json()
     assert siguiente["estado"] == "ABIERTO"
-    assert Decimal(str(siguiente["saldo_inicial"])) == Decimal("1130")
-    # Ese saldo viene del cierre: ya no se puede re-digitado.
+    assert Decimal(str(siguiente["saldo_inicial"])) == Decimal("430")
     cambio = cliente.post(
         "/api/v1/contabilidad/saldo-inicial",
         json={"anio": sig_anio, "mes": sig_mes, "saldo": "9999.00"},
@@ -575,47 +626,469 @@ def test_control_mensual_calcula_el_saldo_y_el_cierre_traslada(
     # Cerrar dos veces el mismo mes: 409.
     repetido = cliente.post(
         "/api/v1/contabilidad/cierres",
-        json={"anio": HOY.year, "mes": HOY.month},
+        json={"anio": m2[0], "mes": m2[1]},
         headers=headers,
     )
     assert repetido.status_code == 409
 
-    # Estado de los meses del año (CU-05 paso 1).
-    meses = cliente.get(
-        "/api/v1/contabilidad/meses",
-        params={"anio": HOY.year},
+    # Cobro en mes cerrado M2 debe rechazarse con 409.
+    cobro_cerrado = cliente.post(
+        "/api/v1/cobros",
+        json={
+            "id_pegue": id_pegue,
+            "mensualidades": [periodo["id_mensualidad"]],
+            "adelantados": 0,
+            "nombre_pagador": "Pagador Bloqueado",
+            "fecha": fecha_m2.isoformat(),
+        },
         headers=headers,
     )
-    assert meses.status_code == 200, meses.text
-    por_mes = {m["mes"]: m for m in meses.json()["meses"]}
-    assert por_mes[HOY.month]["estado"] == "CERRADO"
-    if previo[0] == HOY.year:
-        assert por_mes[previo[1]]["estado"] == "CERRADO"
-        abiertos = [m for m in por_mes if m not in {HOY.month, previo[1]}]
-    else:
-        meses_previos = cliente.get(
-            "/api/v1/contabilidad/meses",
-            params={"anio": previo[0]},
-            headers=headers,
-        ).json()["meses"]
-        assert meses_previos[previo[1] - 1]["estado"] == "CERRADO"
-        abiertos = [m for m in por_mes if m != HOY.month]
-    assert all(por_mes[m]["estado"] == "ABIERTO" for m in abiertos)
+    assert cobro_cerrado.status_code == 409
 
     # Cierre y saldo inicial son solo de `gestionar_cierres`.
     headers_fiscal = _sesion(cliente, engine, ids, rol="FISCALIA")
     denegado = cliente.post(
         "/api/v1/contabilidad/cierres",
-        json={"anio": HOY.year, "mes": 1},
+        json={"anio": m1[0], "mes": m1[1]},
         headers=headers_fiscal,
     )
     assert denegado.status_code == 403
     lectura = cliente.get(
         "/api/v1/contabilidad/control-mensual",
-        params={"anio": HOY.year, "mes": HOY.month},
+        params={"anio": m2[0], "mes": m2[1]},
         headers=headers_fiscal,
     )
     assert lectura.status_code == 200, lectura.text
+
+
+def test_reapertura_controlada_lifo_y_auditoria(
+    cliente: TestClient,
+    engine: Engine,
+    datos_base: dict[str, dict[str, int]],
+) -> None:
+    """Reapertura LIFO: permiso gestionar_cierres (TESORERIA/ADMIN_JUNTA), motivo >= 20."""
+    ids = _junta_propia(engine)
+    headers_teso = _sesion(cliente, engine, ids, rol="TESORERIA")
+    headers_fiscal = _sesion(cliente, engine, ids, rol="FISCALIA")
+    id_tipo = _tipo_comprobante(cliente, headers_teso)
+    id_concepto = _concepto_egreso(cliente, headers_teso)
+
+    m1 = _mes_atras(2)
+    m2 = _mes_atras(1)
+    fecha_m1 = date(m1[0], m1[1], 10)
+    fecha_m2 = date(m2[0], m2[1], 10)
+
+    # Configurar y cerrar M1 (saldo inicial 1000, egreso 200 -> final 800).
+    assert (
+        _crear_egreso(
+            cliente,
+            headers_teso,
+            id_concepto=id_concepto,
+            id_tipo_comprobante=id_tipo,
+            monto="200.00",
+            fecha=fecha_m1,
+        ).status_code
+        == 201
+    )
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/saldo-inicial",
+            json={"anio": m1[0], "mes": m1[1], "saldo": "1000.00"},
+            headers=headers_teso,
+        ).status_code
+        == 200
+    )
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/cierres",
+            json={"anio": m1[0], "mes": m1[1]},
+            headers=headers_teso,
+        ).status_code
+        == 201
+    )
+
+    motivo_valido = "Se detectó un gasto pendiente de registrar con factura original."
+
+    # FISCALIA (solo lectura) no puede reabrir (403).
+    assert (
+        cliente.post(
+            f"/api/v1/contabilidad/periodos/{m1[0]}/{m1[1]}/reabrir",
+            json={"motivo": motivo_valido},
+            headers=headers_fiscal,
+        ).status_code
+        == 403
+    )
+
+    # Motivo corto (< 20 caracteres) -> 422.
+    assert (
+        cliente.post(
+            f"/api/v1/contabilidad/periodos/{m1[0]}/{m1[1]}/reabrir",
+            json={"motivo": "muy corto"},
+            headers=headers_teso,
+        ).status_code
+        == 422
+    )
+
+    # Reapertura exitosa de M1 por TESORERIA cuando M2 está abierto y sin operaciones.
+    reabierto = cliente.post(
+        f"/api/v1/contabilidad/periodos/{m1[0]}/{m1[1]}/reabrir",
+        json={"motivo": motivo_valido},
+        headers=headers_teso,
+    )
+    assert reabierto.status_code == 200, reabierto.text
+    assert reabierto.json()["estado"] == "ABIERTO"
+    assert Decimal(str(reabierto.json()["saldo_final_anterior"])) == Decimal("800")
+
+    # Verificar registro en auditoría REABRIR_PERIODO_CONTABLE.
+    with Session(engine) as db:
+        fila_aud = db.scalar(
+            select(Auditoria).where(
+                Auditoria.junta_id == ids["junta_id"],
+                Auditoria.accion == "REABRIR_PERIODO_CONTABLE",
+            )
+        )
+        assert fila_aud is not None
+        assert fila_aud.datos is not None
+        assert fila_aud.datos["motivo"] == motivo_valido
+        assert fila_aud.datos["saldo_final_anterior"] == "800.00"
+
+    # Registrar un egreso adicional en M1 y volver a cerrar -> M2 se recalcula a 700.
+    assert (
+        _crear_egreso(
+            cliente,
+            headers_teso,
+            id_concepto=id_concepto,
+            id_tipo_comprobante=id_tipo,
+            monto="100.00",
+            fecha=fecha_m1,
+        ).status_code
+        == 201
+    )
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/cierres",
+            json={"anio": m1[0], "mes": m1[1]},
+            headers=headers_teso,
+        ).status_code
+        == 201
+    )
+    m2_vista = cliente.get(
+        "/api/v1/contabilidad/control-mensual",
+        params={"anio": m2[0], "mes": m2[1]},
+        headers=headers_teso,
+    ).json()
+    assert Decimal(str(m2_vista["saldo_inicial"])) == Decimal("700")
+
+    # Con operaciones en M2 (incluso anuladas), no se puede reabrir M1 (409).
+    egreso_m2 = _crear_egreso(
+        cliente,
+        headers_teso,
+        id_concepto=id_concepto,
+        id_tipo_comprobante=id_tipo,
+        monto="50.00",
+        fecha=fecha_m2,
+    )
+    assert egreso_m2.status_code == 201
+    assert (
+        cliente.post(
+            f"/api/v1/contabilidad/periodos/{m1[0]}/{m1[1]}/reabrir",
+            json={"motivo": motivo_valido},
+            headers=headers_teso,
+        ).status_code
+        == 409
+    )
+
+    # Con M2 cerrado, tampoco se puede reabrir M1 (409 LIFO).
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/cierres",
+            json={"anio": m2[0], "mes": m2[1]},
+            headers=headers_teso,
+        ).status_code
+        == 201
+    )
+    reabrir_lifo = cliente.post(
+        f"/api/v1/contabilidad/periodos/{m1[0]}/{m1[1]}/reabrir",
+        json={"motivo": motivo_valido},
+        headers=headers_teso,
+    )
+    assert reabrir_lifo.status_code == 409
+    assert "Reabra primero" in reabrir_lifo.json()["detail"]
+
+
+def test_inicio_contable_explicito_ignora_movimientos_previos(
+    cliente: TestClient,
+    engine: Engine,
+    datos_base: dict[str, dict[str, int]],
+) -> None:
+    """Permite fijar inicio contable explícito aunque existan datos sueltos previos."""
+    ids = _junta_propia(engine)
+    headers = _sesion(cliente, engine, ids, rol="TESORERIA")
+    id_tipo = _tipo_comprobante(cliente, headers)
+    id_concepto = _concepto_egreso(cliente, headers)
+
+    m0 = _mes_atras(3)
+    m1 = _mes_atras(2)
+    m2 = _mes_atras(1)
+
+    # Movimiento histórico suelto en M0 (previo al inicio que se elegirá).
+    assert (
+        _crear_egreso(
+            cliente,
+            headers,
+            id_concepto=id_concepto,
+            id_tipo_comprobante=id_tipo,
+            monto="150.00",
+            fecha=date(m0[0], m0[1], 12),
+        ).status_code
+        == 201
+    )
+
+    # Se fija explícitamente M1 como inicio contable, ignorando M0.
+    inicio = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "1200.00"},
+        headers=headers,
+    )
+    assert inicio.status_code == 200, inicio.text
+    assert inicio.json()["contabilidad_inicio_anio"] == m1[0]
+    assert inicio.json()["contabilidad_inicio_mes"] == m1[1]
+
+    # En estados_meses, M0 debe aparecer marcado como es_previo_inicio=True.
+    meses_resp = cliente.get(
+        "/api/v1/contabilidad/meses", params={"anio": m0[0]}, headers=headers
+    )
+    assert meses_resp.status_code == 200, meses_resp.text
+    estado_m0 = next(m for m in meses_resp.json()["meses"] if m["mes"] == m0[1])
+    assert estado_m0["es_previo_inicio"] is True
+
+    # M0 bloqueado: no permite saldo inicial, cierre ni reapertura.
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/saldo-inicial",
+            json={"anio": m0[0], "mes": m0[1], "saldo": "100.00"},
+            headers=headers,
+        ).status_code
+        == 409
+    )
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/cierres",
+            json={"anio": m0[0], "mes": m0[1]},
+            headers=headers,
+        ).status_code
+        == 409
+    )
+    assert (
+        cliente.post(
+            f"/api/v1/contabilidad/periodos/{m0[0]}/{m0[1]}/reabrir",
+            json={"motivo": "Intento de reapertura en período previo al inicio."},
+            headers=headers,
+        ).status_code
+        == 409
+    )
+
+    # Cerrar M1 sin exigir cerrar M0 → saldo_final = 1200.
+    cierre_m1 = cliente.post(
+        "/api/v1/contabilidad/cierres",
+        json={"anio": m1[0], "mes": m1[1]},
+        headers=headers,
+    )
+    assert cierre_m1.status_code == 201, cierre_m1.text
+    assert Decimal(str(cierre_m1.json()["saldo_final"])) == Decimal("1200")
+
+    # Tras cerrar el primer mes, el inicio y saldo inicial quedan inmutables (409).
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/saldo-inicial",
+            json={"anio": m1[0], "mes": m1[1], "saldo": "999.00"},
+            headers=headers,
+        ).status_code
+        == 409
+    )
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/saldo-inicial",
+            json={"anio": m2[0], "mes": m2[1], "saldo": "999.00"},
+            headers=headers,
+        ).status_code
+        == 409
+    )
+
+    # M2 hereda saldo_inicial = 1200 desde M1.
+    m2_vista = cliente.get(
+        "/api/v1/contabilidad/control-mensual",
+        params={"anio": m2[0], "mes": m2[1]},
+        headers=headers,
+    ).json()
+    assert Decimal(str(m2_vista["saldo_inicial"])) == Decimal("1200")
+
+
+def test_editar_saldo_inicial_mientras_abierto_y_rechazar_al_cerrar(
+    cliente: TestClient,
+    engine: Engine,
+    datos_base: dict[str, dict[str, int]],
+) -> None:
+    """Permite editar el saldo inicial mientras el mes de inicio siga ABIERTO."""
+    ids = _junta_propia(engine)
+    headers = _sesion(cliente, engine, ids, rol="TESORERIA")
+    id_tipo = _tipo_comprobante(cliente, headers)
+    id_concepto = _concepto_egreso(cliente, headers)
+
+    m1 = _mes_atras(1)
+    assert (
+        _crear_egreso(
+            cliente,
+            headers,
+            id_concepto=id_concepto,
+            id_tipo_comprobante=id_tipo,
+            monto="200.00",
+            fecha=date(m1[0], m1[1], 10),
+        ).status_code
+        == 201
+    )
+
+    inicial = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "1000.00"},
+        headers=headers,
+    )
+    assert inicial.status_code == 200, inicial.text
+    assert inicial.json()["puede_editar_saldo_inicial"] is True
+    assert Decimal(str(inicial.json()["saldo_final"])) == Decimal("800")
+
+    actualizado = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "1500.00"},
+        headers=headers,
+    )
+    assert actualizado.status_code == 200, actualizado.text
+    assert Decimal(str(actualizado.json()["saldo_inicial"])) == Decimal("1500")
+    assert Decimal(str(actualizado.json()["saldo_final"])) == Decimal("1300")
+    assert actualizado.json()["puede_editar_saldo_inicial"] is True
+
+    with Session(engine) as db:
+        fila_aud = db.scalar(
+            select(Auditoria).where(
+                Auditoria.junta_id == ids["junta_id"],
+                Auditoria.accion == "ACTUALIZAR_SALDO_INICIAL",
+            )
+        )
+        assert fila_aud is not None
+        assert fila_aud.datos is not None
+        assert fila_aud.datos["anterior"] == "1000.00"
+        assert fila_aud.datos["nuevo"] == "1500.00"
+
+    cierre = cliente.post(
+        "/api/v1/contabilidad/cierres",
+        json={"anio": m1[0], "mes": m1[1]},
+        headers=headers,
+    )
+    assert cierre.status_code == 201, cierre.text
+
+    vista_cerrada = cliente.get(
+        "/api/v1/contabilidad/control-mensual",
+        params={"anio": m1[0], "mes": m1[1]},
+        headers=headers,
+    ).json()
+    assert vista_cerrada["puede_editar_saldo_inicial"] is False
+
+    rechazado = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "2000.00"},
+        headers=headers,
+    )
+    assert rechazado.status_code == 409
+
+
+def test_reubicar_inicio_contable_sin_cierres_y_rechazar_con_cierre(
+    cliente: TestClient,
+    engine: Engine,
+    datos_base: dict[str, dict[str, int]],
+) -> None:
+    """Reubica el mes de inicio si no hay cierres; rechaza con 409 si ya hay alguno."""
+    ids = _junta_propia(engine)
+    headers = _sesion(cliente, engine, ids, rol="TESORERIA")
+    headers_fiscal = _sesion(cliente, engine, ids, rol="FISCALIA")
+
+    m1 = _mes_atras(2)
+    m2 = _mes_atras(1)
+
+    inicio = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m2[0], "mes": m2[1], "saldo": "1000.00"},
+        headers=headers,
+    )
+    assert inicio.status_code == 200, inicio.text
+    assert inicio.json()["puede_cambiar_inicio"] is True
+
+    estados_antes = cliente.get(
+        "/api/v1/contabilidad/meses", params={"anio": m2[0]}, headers=headers
+    ).json()
+    assert estados_antes["puede_cambiar_inicio"] is True
+
+    # Sin permiso gestionar_cierres -> 403.
+    assert (
+        cliente.put(
+            "/api/v1/contabilidad/inicio-contable",
+            json={"anio": m1[0], "mes": m1[1], "saldo": "2500.00"},
+            headers=headers_fiscal,
+        ).status_code
+        == 403
+    )
+
+    reubicado = cliente.put(
+        "/api/v1/contabilidad/inicio-contable",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "2500.00"},
+        headers=headers,
+    )
+    assert reubicado.status_code == 200, reubicado.text
+    assert reubicado.json()["contabilidad_inicio_anio"] == m1[0]
+    assert reubicado.json()["contabilidad_inicio_mes"] == m1[1]
+    assert Decimal(str(reubicado.json()["saldo_inicial"])) == Decimal("2500")
+
+    # El saldo del borrador anterior (M2) debe haber quedado limpio.
+    vista_m2 = cliente.get(
+        "/api/v1/contabilidad/control-mensual",
+        params={"anio": m2[0], "mes": m2[1]},
+        headers=headers,
+    ).json()
+    assert vista_m2["saldo_inicial"] is None
+
+    with Session(engine) as db:
+        fila_aud = db.scalar(
+            select(Auditoria).where(
+                Auditoria.junta_id == ids["junta_id"],
+                Auditoria.accion == "REUBICAR_INICIO_CONTABLE",
+            )
+        )
+        assert fila_aud is not None
+        assert fila_aud.datos is not None
+        assert fila_aud.datos["saldo_anterior"] == "1000.00"
+        assert fila_aud.datos["saldo_nuevo"] == "2500.00"
+
+    # Al cerrar M1, ya no se permite reubicar el inicio (409).
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/cierres",
+            json={"anio": m1[0], "mes": m1[1]},
+            headers=headers,
+        ).status_code
+        == 201
+    )
+    estados_despues = cliente.get(
+        "/api/v1/contabilidad/meses", params={"anio": m1[0]}, headers=headers
+    ).json()
+    assert estados_despues["puede_cambiar_inicio"] is False
+
+    assert (
+        cliente.put(
+            "/api/v1/contabilidad/inicio-contable",
+            json={"anio": m2[0], "mes": m2[1], "saldo": "900.00"},
+            headers=headers,
+        ).status_code
+        == 409
+    )
 
 
 # ------------------------------------------------------------ adjuntos

@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .mora import ResumenAbonados
 
@@ -185,6 +185,18 @@ class ControlMensualSalida(BaseModel):
     notas_aclaratorias: str | None
     abonados: ResumenAbonados
     movimientos: list[MovimientoControl] = Field(default_factory=list)
+    contabilidad_inicio_anio: int | None = None
+    contabilidad_inicio_mes: int | None = None
+    es_previo_inicio: bool = False
+    es_primer_periodo: bool = False
+    puede_editar_saldo_inicial: bool = False
+    puede_cambiar_inicio: bool = False
+    mes_finalizado: bool = False
+    mes_anterior_cerrado: bool = True
+    mes_anterior_periodo: str | None = None
+    motivo_bloqueo_cierre: str | None = None
+    puede_reabrir: bool = False
+    motivo_bloqueo_reapertura: str | None = None
 
 
 class EstadoMes(BaseModel):
@@ -192,12 +204,16 @@ class EstadoMes(BaseModel):
     mes: int
     estado: str
     cerrado_en: datetime | None
+    es_previo_inicio: bool = False
 
 
 class EstadosMesesSalida(BaseModel):
     """Estado (abierto/cerrado) de los meses de un año (CU-05 paso 1)."""
 
     anio: int
+    contabilidad_inicio_anio: int | None = None
+    contabilidad_inicio_mes: int | None = None
+    puede_cambiar_inicio: bool = False
     meses: list[EstadoMes]
 
 
@@ -226,3 +242,27 @@ class CierreSalida(BaseModel):
     notas_aclaratorias: str | None
     cerrado_en: datetime
     trasladado_a: str | None
+
+
+class ReaperturaEntrada(BaseModel):
+    """Motivo obligatorio para reabrir el último período cerrado (mínimo 20 caracteres)."""
+
+    motivo: str = Field(min_length=20, max_length=2000)
+
+    @field_validator("motivo")
+    @classmethod
+    def motivo_no_vacio(cls, v: str) -> str:
+        texto = v.strip()
+        if len(texto) < 20:
+            raise ValueError("El motivo debe tener al menos 20 caracteres.")
+        return texto
+
+
+class ReaperturaSalida(BaseModel):
+    id_cierre: int
+    anio: int
+    mes: int
+    periodo: str
+    estado: str
+    saldo_final_anterior: Decimal | None
+    motivo: str

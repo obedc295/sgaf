@@ -6,7 +6,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as apiContabilidad from './api'
-import type { DatosCierre, SaldoInicial } from './tipos'
+import type { DatosCierre, DatosReapertura, SaldoInicial } from './tipos'
 
 export const clavesContabilidad = {
   meses: (anio: number) => ['estados-meses', anio] as const,
@@ -44,6 +44,14 @@ export function useEstablecerSaldoInicial() {
   })
 }
 
+export function useCambiarInicioContable() {
+  const refrescar = useInvalidacion()
+  return useMutation({
+    mutationFn: apiContabilidad.cambiarInicioContable,
+    onSuccess: refrescar,
+  })
+}
+
 export function useCerrarMes() {
   const refrescar = useInvalidacion()
   return useMutation({
@@ -52,4 +60,12 @@ export function useCerrarMes() {
   })
 }
 
-export type { DatosCierre, SaldoInicial }
+export function useReabrirMes() {
+  const refrescar = useInvalidacion()
+  return useMutation({
+    mutationFn: apiContabilidad.reabrirMes,
+    onSuccess: refrescar,
+  })
+}
+
+export type { DatosCierre, DatosReapertura, SaldoInicial }

@@ -8,10 +8,12 @@ import { ErrorApi } from '../../../lib/api'
 import { formatoMonto, nombreMes } from '../../cobros/utilidades'
 import { descargarControl } from '../../informes/api'
 import {
+  useCambiarInicioContable,
   useCerrarMes,
   useControlMensual,
   useEstadosMeses,
   useEstablecerSaldoInicial,
+  useReabrirMes,
 } from '../hooks'
 import type { ControlMensual } from '../tipos'
 import {
@@ -39,9 +41,19 @@ export function ContabilidadPage() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [cerrando, setCerrando] = useState(false)
+  const [reabriendo, setReabriendo] = useState(false)
+  const [cambiandoInicio, setCambiandoInicio] = useState(false)
 
   const meses = useEstadosMeses(anio)
   const control = useControlMensual(anio, mes)
+
+  const puedeCambiarInicio =
+    puedeEscribir &&
+    Boolean(meses.data?.puede_cambiar_inicio ?? control.data?.puede_cambiar_inicio)
+  const inicioAnio =
+    meses.data?.contabilidad_inicio_anio ?? control.data?.contabilidad_inicio_anio ?? anio
+  const inicioMes =
+    meses.data?.contabilidad_inicio_mes ?? control.data?.contabilidad_inicio_mes ?? mes ?? 1
 
   const cambiarAnio = (valor: number) => {
     setAnio(valor)
@@ -91,7 +103,18 @@ export function ContabilidadPage() {
       )}
 
       <section aria-label="Estado de los meses" className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold uppercase text-slate-500">Estado de los meses</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold uppercase text-slate-500">Estado de los meses</h2>
+          {puedeCambiarInicio && (
+            <button
+              type="button"
+              onClick={() => setCambiandoInicio(true)}
+              className="text-xs font-medium text-teal-700 underline underline-offset-2 transition-colors hover:text-teal-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+            >
+              Cambiar mes de inicio
+            </button>
+          )}
+        </div>
         {meses.isPending && <EstadoCarga texto="Cargando meses…" />}
         {meses.isError && (
           <EstadoError
@@ -104,6 +127,18 @@ export function ContabilidadPage() {
             {meses.data.meses.map((m) => {
               const activo = mes === m.mes
               const cerrado = m.estado === 'CERRADO'
+              const previo = Boolean(m.es_previo_inicio)
+              const etiqueta = previo ? 'Previo al inicio' : cerrado ? 'Cerrado' : 'Abierto'
+              const estiloBadge = previo
+                ? 'border border-slate-200 bg-slate-100 text-slate-500'
+                : cerrado
+                  ? 'border border-slate-300 bg-slate-100 text-slate-700'
+                  : 'border border-teal-200 bg-teal-50 text-teal-800'
+              const estiloPunto = previo
+                ? 'bg-slate-400'
+                : cerrado
+                  ? 'bg-slate-500'
+                  : 'bg-teal-600'
               return (
                 <li key={m.mes}>
                   <button
@@ -113,24 +148,19 @@ export function ContabilidadPage() {
                     className={`flex w-full flex-col gap-1 rounded-lg border p-3 text-left transition ${
                       activo
                         ? 'border-teal-600 bg-teal-50'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        : previo
+                          ? 'border-slate-200 bg-slate-50/70 opacity-80 hover:border-slate-300'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
                     }`}
                   >
                     <span className="text-sm font-semibold capitalize text-slate-900">
                       {nombreMes(m.mes)}
                     </span>
                     <span
-                      className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
-                        cerrado
-                          ? 'border border-slate-300 bg-slate-100 text-slate-700'
-                          : 'border border-teal-200 bg-teal-50 text-teal-800'
-                      }`}
+                      className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${estiloBadge}`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className={`size-1.5 rounded-full ${cerrado ? 'bg-slate-500' : 'bg-teal-600'}`}
-                      />
-                      {cerrado ? 'Cerrado' : 'Abierto'}
+                      <span aria-hidden="true" className={`size-1.5 rounded-full ${estiloPunto}`} />
+                      {etiqueta}
                     </span>
                   </button>
                 </li>
@@ -149,11 +179,13 @@ export function ContabilidadPage() {
       )}
       {mes !== null && control.data && (
         <PanelControl
+          key={`${control.data.anio}-${control.data.mes}`}
           control={control.data}
           puedeEscribir={puedeEscribir}
           onAviso={setAviso}
           onError={setError}
           onCerrar={() => setCerrando(true)}
+          onReabrir={() => setReabriendo(true)}
         />
       )}
       {mes !== null && control.data === undefined && !control.isPending && !control.isError && (
@@ -176,6 +208,45 @@ export function ContabilidadPage() {
           />
         </Modal>
       )}
+
+      {reabriendo && control.data && (
+        <Modal titulo={`Reabrir ${control.data.periodo}`} onCerrar={() => setReabriendo(false)}>
+          <ConfirmacionReapertura
+            control={control.data}
+            onCerrar={() => setReabriendo(false)}
+            onExito={(mensaje) => {
+              setReabriendo(false)
+              setAviso(mensaje)
+            }}
+            onError={setError}
+          />
+        </Modal>
+      )}
+
+      {cambiandoInicio && (
+        <Modal titulo="Cambiar mes de inicio contable" onCerrar={() => setCambiandoInicio(false)}>
+          <ConfirmacionCambioInicio
+            inicioAnio={inicioAnio}
+            inicioMes={inicioMes}
+            saldoActual={
+              control.data &&
+              control.data.anio === inicioAnio &&
+              control.data.mes === inicioMes
+                ? (control.data.saldo_inicial ?? '')
+                : ''
+            }
+            onCerrar={() => setCambiandoInicio(false)}
+            onExito={(nuevoAnio, nuevoMes, mensaje) => {
+              setCambiandoInicio(false)
+              setAnio(nuevoAnio)
+              setMes(nuevoMes)
+              setError(null)
+              setAviso(mensaje)
+            }}
+            onError={setError}
+          />
+        </Modal>
+      )}
     </div>
   )
 }
@@ -186,19 +257,35 @@ function PanelControl({
   onAviso,
   onError,
   onCerrar,
+  onReabrir,
 }: {
   control: ControlMensual
   puedeEscribir: boolean
   onAviso: (m: string | null) => void
   onError: (m: string | null) => void
   onCerrar: () => void
+  onReabrir: () => void
 }) {
   const { junta } = useAuth()
   const puedeExportar = puede(junta?.permisos ?? [], 'exportar_informes')
   const [saldo, setSaldo] = useState('')
+  const [editandoSaldo, setEditandoSaldo] = useState(false)
+  const [saldoEdicion, setSaldoEdicion] = useState(control.saldo_inicial ?? '')
   const [errorDescarga, setErrorDescarga] = useState<string | null>(null)
   const guardarSaldo = useEstablecerSaldoInicial()
   const cerrado = control.estado === 'CERRADO'
+  const esPrevioInicio = Boolean(control.es_previo_inicio)
+  const sinInicioConfigurado =
+    control.contabilidad_inicio_anio === null || control.contabilidad_inicio_anio === undefined
+  const puedeEditarSaldoInicial =
+    puedeEscribir && !cerrado && !esPrevioInicio && Boolean(control.puede_editar_saldo_inicial)
+  const motivoBloqueoCierre =
+    control.motivo_bloqueo_cierre ??
+    (control.saldo_inicial === null
+      ? `Falta el saldo inicial de ${control.periodo}: regístrelo antes de cerrar el mes.`
+      : null)
+  const cierreDeshabilitado = Boolean(motivoBloqueoCierre)
+  const reaperturaDeshabilitada = control.puede_reabrir === false
 
   const alDescargar = async () => {
     setErrorDescarga(null)
@@ -225,6 +312,24 @@ function PanelControl({
     } catch (err) {
       onError(
         err instanceof ErrorApi ? err.message : 'No se pudo guardar el saldo inicial.',
+      )
+    }
+  }
+
+  const alGuardarEdicionSaldo = async (e: FormEvent) => {
+    e.preventDefault()
+    onError(null)
+    try {
+      await guardarSaldo.mutateAsync({
+        anio: control.anio,
+        mes: control.mes,
+        saldo: saldoEdicion.trim(),
+      })
+      onAviso(`Saldo inicial de ${control.periodo} actualizado.`)
+      setEditandoSaldo(false)
+    } catch (err) {
+      onError(
+        err instanceof ErrorApi ? err.message : 'No se pudo actualizar el saldo inicial.',
       )
     }
   }
@@ -263,11 +368,52 @@ function PanelControl({
 
       <AlertaError mensaje={errorDescarga} />
 
-      {control.saldo_inicial === null ? (
+      {esPrevioInicio && (
+        <div
+          role="status"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700"
+        >
+          <p className="font-medium">
+            Este período es anterior al inicio contable de la junta.
+          </p>
+          <p className="mt-0.5 text-xs text-slate-600">
+            No requiere saldo inicial ni cierre mensual; los movimientos mostrados son solo de
+            consulta histórica.
+          </p>
+        </div>
+      )}
+
+      {!cerrado && !esPrevioInicio && !sinInicioConfigurado && control.mes_anterior_cerrado === false && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <p className="font-medium">
+            Primero debe cerrarse el mes anterior ({control.mes_anterior_periodo ?? 'anterior'}).
+          </p>
+          <p className="mt-0.5 text-xs text-amber-800">
+            El saldo inicial de {control.periodo} se heredará automáticamente del cierre del mes
+            anterior.
+          </p>
+        </div>
+      )}
+
+      {control.saldo_inicial === null && puedeEditarSaldoInicial ? (
         <form
           onSubmit={alGuardarSaldo}
           className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:flex-wrap sm:items-end"
         >
+          {sinInicioConfigurado && (
+            <div className="w-full">
+              <p className="text-sm font-semibold text-slate-900">
+                Iniciar contabilidad en este mes
+              </p>
+              <p className="mt-0.5 text-xs text-slate-700">
+                Al guardar el saldo inicial, {control.periodo} quedará fijado como el primer mes
+                contable de la junta. Los meses anteriores se marcarán como previos al inicio.
+              </p>
+            </div>
+          )}
           <div className="min-w-0 flex-1 sm:min-w-52">
             <label
               htmlFor="saldo-inicial"
@@ -290,26 +436,96 @@ function PanelControl({
             disabled={guardarSaldo.isPending || saldo.trim() === ''}
             className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
           >
-            {guardarSaldo.isPending ? 'Guardando…' : 'Guardar saldo inicial'}
+            {guardarSaldo.isPending
+              ? 'Guardando…'
+              : sinInicioConfigurado
+                ? 'Iniciar aquí y guardar saldo'
+                : 'Guardar saldo inicial'}
           </button>
           <p className="w-full text-xs text-slate-600">
-            Sin este saldo no se puede cerrar el mes ni mostrar el saldo final.
+            Solo se registra en el mes de inicio contable de la junta. Sin este saldo no se puede
+            cerrar el mes ni mostrar el saldo final.
           </p>
         </form>
-      ) : (
+      ) : !esPrevioInicio ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-xs font-semibold uppercase text-slate-500">Saldo inicial</p>
-            <p className={`mt-1 text-xl font-semibold text-slate-900 ${CLASE_MONTO}`}>
-              {formatoMonto(control.saldo_inicial)}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase text-slate-500">Saldo inicial</p>
+              {control.saldo_inicial !== null && puedeEditarSaldoInicial && !editandoSaldo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSaldoEdicion(control.saldo_inicial ?? '')
+                    setEditandoSaldo(true)
+                  }}
+                  className="text-xs font-medium text-teal-700 underline underline-offset-2 transition-colors hover:text-teal-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+                >
+                  Editar saldo inicial
+                </button>
+              )}
+            </div>
+            {editandoSaldo ? (
+              <form onSubmit={alGuardarEdicionSaldo} className="mt-2 flex flex-col gap-2">
+                <label htmlFor="editar-saldo-inicial" className="sr-only">
+                  Nuevo saldo inicial
+                </label>
+                <input
+                  id="editar-saldo-inicial"
+                  type="text"
+                  inputMode="decimal"
+                  value={saldoEdicion}
+                  onChange={(e) => setSaldoEdicion(e.target.value)}
+                  placeholder="Ej. 5000.00"
+                  className={CLASE_INPUT}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={guardarSaldo.isPending || saldoEdicion.trim() === ''}
+                    className={`${CLASE_BOTON_PRIMARIO} flex-1 text-xs`}
+                  >
+                    {guardarSaldo.isPending ? 'Guardando…' : 'Guardar cambios'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSaldoEdicion(control.saldo_inicial ?? '')
+                      setEditandoSaldo(false)
+                    }}
+                    className={`${CLASE_BOTON_SECUNDARIO} flex-1 text-xs`}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Una vez cerrado este mes, el saldo inicial ya no podrá modificarse.
+                </p>
+              </form>
+            ) : (
+              <>
+                <p className={`mt-1 text-xl font-semibold text-slate-900 ${CLASE_MONTO}`}>
+                  {control.saldo_inicial === null ? '—' : formatoMonto(control.saldo_inicial)}
+                </p>
+                {control.saldo_inicial === null && !puedeEditarSaldoInicial && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Se heredará al cerrar el mes anterior
+                  </p>
+                )}
+                {control.saldo_inicial !== null && puedeEditarSaldoInicial && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Una vez cerrado este mes, el saldo inicial ya no podrá modificarse.
+                  </p>
+                )}
+              </>
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-xs font-semibold uppercase text-slate-500">Saldo final</p>
             <p className={`mt-1 text-xl font-semibold text-slate-900 ${CLASE_MONTO}`}>
               {control.saldo_final === null ? '—' : formatoMonto(control.saldo_final)}
             </p>
-            {!cerrado && (
+            {!cerrado && control.saldo_final !== null && (
               <p className="mt-1 text-xs text-slate-500">Calculado con los movimientos vigentes</p>
             )}
           </div>
@@ -322,7 +538,7 @@ function PanelControl({
             </p>
           </div>
         </div>
-      )}
+      ) : null}
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Movimiento
@@ -353,16 +569,35 @@ function PanelControl({
         </div>
       )}
 
-      {!cerrado && puedeEscribir && (
-        <div className="flex justify-end">
+      {!cerrado && !esPrevioInicio && puedeEscribir && (
+        <div className="flex flex-col items-end gap-1.5">
           <button
             type="button"
             onClick={onCerrar}
-            disabled={control.saldo_inicial === null}
-            className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 sm:w-auto"
+            disabled={cierreDeshabilitado}
+            className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             Cerrar mes
           </button>
+          {motivoBloqueoCierre && (
+            <p className="text-right text-xs text-slate-600">{motivoBloqueoCierre}</p>
+          )}
+        </div>
+      )}
+
+      {cerrado && puedeEscribir && (
+        <div className="flex flex-col items-end gap-1.5">
+          <button
+            type="button"
+            onClick={onReabrir}
+            disabled={reaperturaDeshabilitada}
+            className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          >
+            Reabrir mes
+          </button>
+          {reaperturaDeshabilitada && control.motivo_bloqueo_reapertura && (
+            <p className="text-right text-xs text-slate-600">{control.motivo_bloqueo_reapertura}</p>
+          )}
         </div>
       )}
     </section>
@@ -576,6 +811,234 @@ function ConfirmacionCierre({
           className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 sm:w-auto"
         >
           {cerrar.isPending ? 'Cerrando…' : 'Confirmar cierre'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** Reapertura excepcional auditada (regla LIFO, permiso gestionar_cierres). */
+function ConfirmacionReapertura({
+  control,
+  onCerrar,
+  onExito,
+  onError,
+}: {
+  control: ControlMensual
+  onCerrar: () => void
+  onExito: (mensaje: string) => void
+  onError: (mensaje: string | null) => void
+}) {
+  const reabrir = useReabrirMes()
+  const [motivo, setMotivo] = useState('')
+  const [errorLocal, setErrorLocal] = useState<string | null>(null)
+  const longitud = motivo.trim().length
+  const valido = longitud >= 20
+
+  const alConfirmar = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!valido) {
+      setErrorLocal('El motivo debe tener al menos 20 caracteres.')
+      return
+    }
+    setErrorLocal(null)
+    onError(null)
+    try {
+      await reabrir.mutateAsync({
+        anio: control.anio,
+        mes: control.mes,
+        motivo: motivo.trim(),
+      })
+      onExito(`${control.periodo} ha sido reabierto y el evento quedó registrado en auditoría.`)
+    } catch (err) {
+      onError(err instanceof ErrorApi ? err.message : 'No se pudo reabrir el mes.')
+      onCerrar()
+    }
+  }
+
+  return (
+    <form onSubmit={alConfirmar} className="flex flex-col gap-4">
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">
+        <p className="font-medium">Advertencia: va a reabrir {control.periodo}.</p>
+        <p className="mt-1">
+          Esta acción queda registrada en auditoría con su usuario, fecha y motivo. Solo procede si
+          es el último mes cerrado y el mes siguiente no tiene operaciones registradas.
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="reapertura-motivo" className="mb-1 block text-sm font-medium text-slate-700">
+          Motivo de reapertura (mínimo 20 caracteres)
+        </label>
+        <textarea
+          id="reapertura-motivo"
+          rows={3}
+          value={motivo}
+          onChange={(e) => {
+            setMotivo(e.target.value)
+            if (errorLocal) setErrorLocal(null)
+          }}
+          placeholder="Explique por qué necesita reabrir este período…"
+          className={CLASE_INPUT}
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          {longitud}/20 caracteres mínimos.
+        </p>
+        {errorLocal && <p className="mt-1 text-xs text-red-700">{errorLocal}</p>}
+      </div>
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onCerrar} className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}>
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          disabled={reabrir.isPending || !valido}
+          className="inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+        >
+          {reabrir.isPending ? 'Reabriendo…' : 'Confirmar reapertura'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** Modal de confirmación para reubicar el mes de inicio contable (sin cierres). */
+function ConfirmacionCambioInicio({
+  inicioAnio,
+  inicioMes,
+  saldoActual,
+  onCerrar,
+  onExito,
+  onError,
+}: {
+  inicioAnio: number
+  inicioMes: number
+  saldoActual: string
+  onCerrar: () => void
+  onExito: (nuevoAnio: number, nuevoMes: number, mensaje: string) => void
+  onError: (mensaje: string | null) => void
+}) {
+  const cambiarInicio = useCambiarInicioContable()
+  const [nuevoAnio, setNuevoAnio] = useState(inicioAnio)
+  const [nuevoMes, setNuevoMes] = useState(inicioMes)
+  const [saldo, setSaldo] = useState(saldoActual)
+
+  const aniosDisponibles = Array.from(
+    new Set([ANIO_ACTUAL - 1, ANIO_ACTUAL, ANIO_ACTUAL + 1, inicioAnio]),
+  ).sort((a, b) => a - b)
+
+  const alConfirmar = async (e: FormEvent) => {
+    e.preventDefault()
+    onError(null)
+    try {
+      const resultado = await cambiarInicio.mutateAsync({
+        anio: nuevoAnio,
+        mes: nuevoMes,
+        saldo: saldo.trim(),
+      })
+      onExito(
+        nuevoAnio,
+        nuevoMes,
+        `Inicio contable actualizado a ${resultado.periodo} con saldo inicial ${formatoMonto(saldo.trim())}.`,
+      )
+    } catch (err) {
+      onError(
+        err instanceof ErrorApi ? err.message : 'No se pudo cambiar el mes de inicio contable.',
+      )
+      onCerrar()
+    }
+  }
+
+  return (
+    <form onSubmit={alConfirmar} className="flex flex-col gap-4">
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">
+        <p className="font-medium">
+          Solo disponible mientras no exista ningún mes cerrado.
+        </p>
+        <p className="mt-1">
+          Al confirmar, los meses anteriores al nuevo inicio pasarán a marcarse como{' '}
+          <strong>Previo al inicio</strong> y se limpiará el saldo inicial del borrador anterior.
+          Una vez cierre un mes, el inicio y su saldo inicial quedarán fijos.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor="cambio-inicio-anio"
+            className="mb-1 block text-sm font-medium text-slate-700"
+          >
+            Nuevo año de inicio
+          </label>
+          <select
+            id="cambio-inicio-anio"
+            value={nuevoAnio}
+            onChange={(e) => setNuevoAnio(Number(e.target.value))}
+            className={CLASE_INPUT}
+          >
+            {aniosDisponibles.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="cambio-inicio-mes"
+            className="mb-1 block text-sm font-medium text-slate-700"
+          >
+            Nuevo mes de inicio
+          </label>
+          <select
+            id="cambio-inicio-mes"
+            value={nuevoMes}
+            onChange={(e) => setNuevoMes(Number(e.target.value))}
+            className={CLASE_INPUT}
+          >
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+              <option key={m} value={m}>
+                {nombreMes(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label
+          htmlFor="cambio-inicio-saldo"
+          className="mb-1 block text-sm font-medium text-slate-700"
+        >
+          Saldo inicial del nuevo mes
+        </label>
+        <input
+          id="cambio-inicio-saldo"
+          type="text"
+          inputMode="decimal"
+          value={saldo}
+          onChange={(e) => setSaldo(e.target.value)}
+          placeholder="Ej. 5000.00"
+          className={CLASE_INPUT}
+        />
+      </div>
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          onClick={onCerrar}
+          className={`${CLASE_BOTON_SECUNDARIO} w-full sm:w-auto`}
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          disabled={cambiarInicio.isPending || saldo.trim() === ''}
+          className={`${CLASE_BOTON_PRIMARIO} w-full sm:w-auto`}
+        >
+          {cambiarInicio.isPending ? 'Guardando…' : 'Confirmar cambio'}
         </button>
       </div>
     </form>

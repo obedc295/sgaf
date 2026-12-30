@@ -39,6 +39,18 @@ export interface ControlMensual {
   notas_aclaratorias: string | null
   abonados: ResumenAbonados
   movimientos: MovimientoControl[]
+  contabilidad_inicio_anio?: number | null
+  contabilidad_inicio_mes?: number | null
+  es_previo_inicio?: boolean
+  es_primer_periodo?: boolean
+  puede_editar_saldo_inicial?: boolean
+  puede_cambiar_inicio?: boolean
+  mes_finalizado?: boolean
+  mes_anterior_cerrado?: boolean
+  mes_anterior_periodo?: string | null
+  motivo_bloqueo_cierre?: string | null
+  puede_reabrir?: boolean
+  motivo_bloqueo_reapertura?: string | null
 }
 
 export interface EstadoMes {
@@ -46,10 +58,14 @@ export interface EstadoMes {
   mes: number
   estado: 'ABIERTO' | 'CERRADO'
   cerrado_en: string | null
+  es_previo_inicio?: boolean
 }
 
 export interface EstadosMeses {
   anio: number
+  contabilidad_inicio_anio?: number | null
+  contabilidad_inicio_mes?: number | null
+  puede_cambiar_inicio?: boolean
   meses: EstadoMes[]
 }
 
@@ -74,4 +90,20 @@ export interface DatosCierre {
   anio: number
   mes: number
   notas_aclaratorias?: string
+}
+
+export interface DatosReapertura {
+  anio: number
+  mes: number
+  motivo: string
+}
+
+export interface ReaperturaSalida {
+  id_cierre: number
+  anio: number
+  mes: number
+  periodo: string
+  estado: 'ABIERTO'
+  saldo_final_anterior: string | null
+  motivo: string
 }
