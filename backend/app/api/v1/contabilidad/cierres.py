@@ -63,9 +63,20 @@ def establecer_saldo_inicial(
     sesion: SesionActual = Depends(ESCRITURA),
     db: Session = Depends(get_db),
 ) -> ControlMensualSalida:
-    """CU-05 2d: la junta digita el saldo inicial del primer período (D-053)."""
+    """CU-05 2d: la junta digita o actualiza el saldo inicial del mes de inicio (D-053)."""
     assert sesion.junta_id is not None
     return servicio.establecer_saldo_inicial(db, sesion.junta_id, sesion.id_usuario, datos)
+
+
+@router.put("/contabilidad/inicio-contable", response_model=ControlMensualSalida)
+def cambiar_inicio_contable(
+    datos: SaldoInicialEntrada,
+    sesion: SesionActual = Depends(ESCRITURA),
+    db: Session = Depends(get_db),
+) -> ControlMensualSalida:
+    """Reubica el mes de inicio contable mientras no exista ningún período cerrado."""
+    assert sesion.junta_id is not None
+    return servicio.cambiar_inicio_contable(db, sesion.junta_id, sesion.id_usuario, datos)
 
 
 @router.post(

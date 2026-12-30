@@ -22,7 +22,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import registrar_auditoria
@@ -133,24 +133,6 @@ def _tiene_operaciones_periodo(db: Session, junta_id: int, anio: int, mes: int) 
         .where(Egreso.junta_id == junta_id, Egreso.fecha >= inicio, Egreso.fecha <= fin)
     )
     return bool(hay_egreso and int(hay_egreso) > 0)
-
-
-def _existe_otro_periodo_con_saldo_o_cierre(
-    db: Session, junta_id: int, anio: int, mes: int, *, solo_cerrados: bool = False
-) -> bool:
-    """Verifica si existe otro período cerrado (o con saldo_inicial) para la junta."""
-    conds = [
-        CierreMensual.junta_id == junta_id,
-        or_(CierreMensual.anio != anio, CierreMensual.mes != mes),
-    ]
-    if solo_cerrados:
-        conds.append(CierreMensual.cerrado_en.is_not(None))
-    else:
-        conds.append(
-            or_(CierreMensual.cerrado_en.is_not(None), CierreMensual.saldo_inicial.is_not(None))
-        )
-    cantidad = db.scalar(select(func.count()).select_from(CierreMensual).where(*conds))
-    return bool(cantidad and int(cantidad) > 0)
 
 
 def _totales_periodo(
@@ -276,9 +258,7 @@ def control_mensual(
     inicio_contable = _inicio_contable(db, junta_id)
     es_previo_inicio = inicio_contable is not None and (anio, mes) < inicio_contable
     es_primer_periodo = inicio_contable is None or inicio_contable == (anio, mes)
-    otro_cerrado = _existe_otro_periodo_con_saldo_o_cierre(
-        db, junta_id, anio, mes, solo_cerrados=True
-    )
+    tiene_algun_cierre = _existe_algun_cierre(db, junta_id)
 
     # Saldo inicial: si el mes anterior está cerrado, se hereda automáticamente
     # de su saldo_final (salvo que este período ya esté cerrado y congelado).
@@ -306,8 +286,9 @@ def control_mensual(
 
     mes_finalizado = _mes_finalizado(anio, mes)
     puede_editar_saldo_inicial = (
-        estado == ABIERTO and not es_previo_inicio and es_primer_periodo and not otro_cerrado
+        estado == ABIERTO and not es_previo_inicio and es_primer_periodo and not tiene_algun_cierre
     )
+    puede_cambiar_inicio = inicio_contable is not None and not tiene_algun_cierre
 
     if es_previo_inicio or es_primer_periodo:
         mes_anterior_cerrado = True
@@ -382,6 +363,7 @@ def control_mensual(
         es_previo_inicio=es_previo_inicio,
         es_primer_periodo=es_primer_periodo,
         puede_editar_saldo_inicial=puede_editar_saldo_inicial,
+        puede_cambiar_inicio=puede_cambiar_inicio,
         mes_finalizado=mes_finalizado,
         mes_anterior_cerrado=mes_anterior_cerrado,
         mes_anterior_periodo=mes_anterior_periodo,
@@ -423,6 +405,7 @@ def estados_meses(db: Session, junta_id: int, anio: int) -> EstadosMesesSalida:
         anio=anio,
         contabilidad_inicio_anio=inicio_contable[0] if inicio_contable else None,
         contabilidad_inicio_mes=inicio_contable[1] if inicio_contable else None,
+        puede_cambiar_inicio=inicio_contable is not None and not _existe_algun_cierre(db, junta_id),
         meses=meses,
     )
 
@@ -485,18 +468,93 @@ def establecer_saldo_inicial(
         anterior = cierre.saldo_inicial
         cierre.saldo_inicial = datos.saldo
 
+    accion = "ACTUALIZAR_SALDO_INICIAL" if anterior is not None else "SALDO_INICIAL"
     registrar_auditoria(
         db,
         junta_id=junta_id,
         tabla="cierres_mensuales",
         id_registro=cierre.id_cierre,
-        accion="SALDO_INICIAL",
+        accion=accion,
         id_usuario=id_usuario,
         datos={
             "periodo": _periodo(datos.anio, datos.mes),
-            "anterior": str(anterior),
+            "anterior": str(anterior) if anterior is not None else None,
             "nuevo": str(datos.saldo),
             "fija_inicio_contable": fijando_inicio,
+        },
+    )
+    db.commit()
+    return control_mensual(db, junta_id, datos.anio, datos.mes)
+
+
+def cambiar_inicio_contable(
+    db: Session, junta_id: int, id_usuario: int, datos: SaldoInicialEntrada
+) -> ControlMensualSalida:
+    """Reubica el mes de inicio contable mientras no exista ningún período cerrado.
+
+    Limpia el `saldo_inicial` del borrador anterior (si era otro mes) y fija
+    el nuevo mes de inicio con su saldo inicial. Si ya existe al menos un mes
+    cerrado, rechaza el cambio con 409 Conflict.
+    """
+    _rango(datos.anio, datos.mes)
+    comunes.mes_abierto(db, junta_id, date(datos.anio, datos.mes, 1))
+
+    junta = db.get(Junta, junta_id)
+    if junta is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Junta no encontrada.")
+
+    if _existe_algun_cierre(db, junta_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Ya existe un período cerrado en la junta; el inicio contable y el saldo "
+                "inicial ya son inmutables."
+            ),
+        )
+
+    inicio_anterior = _inicio_contable(db, junta_id)
+    saldo_anterior: Decimal | None = None
+    if inicio_anterior is not None and inicio_anterior != (datos.anio, datos.mes):
+        cierre_anterior = _cierre_de(db, junta_id, inicio_anterior[0], inicio_anterior[1])
+        if cierre_anterior is not None and cierre_anterior.cerrado_en is None:
+            saldo_anterior = cierre_anterior.saldo_inicial
+            # `saldo_inicial` es NOT NULL en cierres_mensuales; se elimina el borrador no cerrado
+            # (sin movimientos financieros) conservando el rastro en auditoría.
+            db.delete(cierre_anterior)
+            db.flush()
+
+    junta.contabilidad_inicio_anio = datos.anio
+    junta.contabilidad_inicio_mes = datos.mes
+
+    cierre = _cierre_de(db, junta_id, datos.anio, datos.mes)
+    if cierre is None:
+        cierre = CierreMensual(
+            junta_id=junta_id,
+            anio=datos.anio,
+            mes=datos.mes,
+            saldo_inicial=datos.saldo,
+        )
+        db.add(cierre)
+        db.flush()
+    else:
+        if saldo_anterior is None and inicio_anterior == (datos.anio, datos.mes):
+            saldo_anterior = cierre.saldo_inicial
+        cierre.saldo_inicial = datos.saldo
+
+    registrar_auditoria(
+        db,
+        junta_id=junta_id,
+        tabla="cierres_mensuales",
+        id_registro=cierre.id_cierre,
+        accion="REUBICAR_INICIO_CONTABLE",
+        id_usuario=id_usuario,
+        datos={
+            "inicio_anterior": (
+                _periodo(inicio_anterior[0], inicio_anterior[1]) if inicio_anterior else None
+            ),
+            "saldo_anterior": str(saldo_anterior) if saldo_anterior is not None else None,
+            "inicio_nuevo": _periodo(datos.anio, datos.mes),
+            "saldo_nuevo": str(datos.saldo),
         },
     )
     db.commit()

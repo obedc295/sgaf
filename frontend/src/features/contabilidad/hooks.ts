@@ -44,6 +44,14 @@ export function useEstablecerSaldoInicial() {
   })
 }
 
+export function useCambiarInicioContable() {
+  const refrescar = useInvalidacion()
+  return useMutation({
+    mutationFn: apiContabilidad.cambiarInicioContable,
+    onSuccess: refrescar,
+  })
+}
+
 export function useCerrarMes() {
   const refrescar = useInvalidacion()
   return useMutation({

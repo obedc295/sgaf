@@ -924,6 +924,173 @@ def test_inicio_contable_explicito_ignora_movimientos_previos(
     assert Decimal(str(m2_vista["saldo_inicial"])) == Decimal("1200")
 
 
+def test_editar_saldo_inicial_mientras_abierto_y_rechazar_al_cerrar(
+    cliente: TestClient,
+    engine: Engine,
+    datos_base: dict[str, dict[str, int]],
+) -> None:
+    """Permite editar el saldo inicial mientras el mes de inicio siga ABIERTO."""
+    ids = _junta_propia(engine)
+    headers = _sesion(cliente, engine, ids, rol="TESORERIA")
+    id_tipo = _tipo_comprobante(cliente, headers)
+    id_concepto = _concepto_egreso(cliente, headers)
+
+    m1 = _mes_atras(1)
+    assert (
+        _crear_egreso(
+            cliente,
+            headers,
+            id_concepto=id_concepto,
+            id_tipo_comprobante=id_tipo,
+            monto="200.00",
+            fecha=date(m1[0], m1[1], 10),
+        ).status_code
+        == 201
+    )
+
+    inicial = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "1000.00"},
+        headers=headers,
+    )
+    assert inicial.status_code == 200, inicial.text
+    assert inicial.json()["puede_editar_saldo_inicial"] is True
+    assert Decimal(str(inicial.json()["saldo_final"])) == Decimal("800")
+
+    actualizado = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "1500.00"},
+        headers=headers,
+    )
+    assert actualizado.status_code == 200, actualizado.text
+    assert Decimal(str(actualizado.json()["saldo_inicial"])) == Decimal("1500")
+    assert Decimal(str(actualizado.json()["saldo_final"])) == Decimal("1300")
+    assert actualizado.json()["puede_editar_saldo_inicial"] is True
+
+    with Session(engine) as db:
+        fila_aud = db.scalar(
+            select(Auditoria).where(
+                Auditoria.junta_id == ids["junta_id"],
+                Auditoria.accion == "ACTUALIZAR_SALDO_INICIAL",
+            )
+        )
+        assert fila_aud is not None
+        assert fila_aud.datos is not None
+        assert fila_aud.datos["anterior"] == "1000.00"
+        assert fila_aud.datos["nuevo"] == "1500.00"
+
+    cierre = cliente.post(
+        "/api/v1/contabilidad/cierres",
+        json={"anio": m1[0], "mes": m1[1]},
+        headers=headers,
+    )
+    assert cierre.status_code == 201, cierre.text
+
+    vista_cerrada = cliente.get(
+        "/api/v1/contabilidad/control-mensual",
+        params={"anio": m1[0], "mes": m1[1]},
+        headers=headers,
+    ).json()
+    assert vista_cerrada["puede_editar_saldo_inicial"] is False
+
+    rechazado = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "2000.00"},
+        headers=headers,
+    )
+    assert rechazado.status_code == 409
+
+
+def test_reubicar_inicio_contable_sin_cierres_y_rechazar_con_cierre(
+    cliente: TestClient,
+    engine: Engine,
+    datos_base: dict[str, dict[str, int]],
+) -> None:
+    """Reubica el mes de inicio si no hay cierres; rechaza con 409 si ya hay alguno."""
+    ids = _junta_propia(engine)
+    headers = _sesion(cliente, engine, ids, rol="TESORERIA")
+    headers_fiscal = _sesion(cliente, engine, ids, rol="FISCALIA")
+
+    m1 = _mes_atras(2)
+    m2 = _mes_atras(1)
+
+    inicio = cliente.post(
+        "/api/v1/contabilidad/saldo-inicial",
+        json={"anio": m2[0], "mes": m2[1], "saldo": "1000.00"},
+        headers=headers,
+    )
+    assert inicio.status_code == 200, inicio.text
+    assert inicio.json()["puede_cambiar_inicio"] is True
+
+    estados_antes = cliente.get(
+        "/api/v1/contabilidad/meses", params={"anio": m2[0]}, headers=headers
+    ).json()
+    assert estados_antes["puede_cambiar_inicio"] is True
+
+    # Sin permiso gestionar_cierres -> 403.
+    assert (
+        cliente.put(
+            "/api/v1/contabilidad/inicio-contable",
+            json={"anio": m1[0], "mes": m1[1], "saldo": "2500.00"},
+            headers=headers_fiscal,
+        ).status_code
+        == 403
+    )
+
+    reubicado = cliente.put(
+        "/api/v1/contabilidad/inicio-contable",
+        json={"anio": m1[0], "mes": m1[1], "saldo": "2500.00"},
+        headers=headers,
+    )
+    assert reubicado.status_code == 200, reubicado.text
+    assert reubicado.json()["contabilidad_inicio_anio"] == m1[0]
+    assert reubicado.json()["contabilidad_inicio_mes"] == m1[1]
+    assert Decimal(str(reubicado.json()["saldo_inicial"])) == Decimal("2500")
+
+    # El saldo del borrador anterior (M2) debe haber quedado limpio.
+    vista_m2 = cliente.get(
+        "/api/v1/contabilidad/control-mensual",
+        params={"anio": m2[0], "mes": m2[1]},
+        headers=headers,
+    ).json()
+    assert vista_m2["saldo_inicial"] is None
+
+    with Session(engine) as db:
+        fila_aud = db.scalar(
+            select(Auditoria).where(
+                Auditoria.junta_id == ids["junta_id"],
+                Auditoria.accion == "REUBICAR_INICIO_CONTABLE",
+            )
+        )
+        assert fila_aud is not None
+        assert fila_aud.datos is not None
+        assert fila_aud.datos["saldo_anterior"] == "1000.00"
+        assert fila_aud.datos["saldo_nuevo"] == "2500.00"
+
+    # Al cerrar M1, ya no se permite reubicar el inicio (409).
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/cierres",
+            json={"anio": m1[0], "mes": m1[1]},
+            headers=headers,
+        ).status_code
+        == 201
+    )
+    estados_despues = cliente.get(
+        "/api/v1/contabilidad/meses", params={"anio": m1[0]}, headers=headers
+    ).json()
+    assert estados_despues["puede_cambiar_inicio"] is False
+
+    assert (
+        cliente.put(
+            "/api/v1/contabilidad/inicio-contable",
+            json={"anio": m2[0], "mes": m2[1], "saldo": "900.00"},
+            headers=headers,
+        ).status_code
+        == 409
+    )
+
+
 # ------------------------------------------------------------ adjuntos
 
 

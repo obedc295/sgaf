@@ -44,6 +44,7 @@ export interface ControlMensual {
   es_previo_inicio?: boolean
   es_primer_periodo?: boolean
   puede_editar_saldo_inicial?: boolean
+  puede_cambiar_inicio?: boolean
   mes_finalizado?: boolean
   mes_anterior_cerrado?: boolean
   mes_anterior_periodo?: string | null
@@ -64,6 +65,7 @@ export interface EstadosMeses {
   anio: number
   contabilidad_inicio_anio?: number | null
   contabilidad_inicio_mes?: number | null
+  puede_cambiar_inicio?: boolean
   meses: EstadoMes[]
 }
 

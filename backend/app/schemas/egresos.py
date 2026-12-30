@@ -190,6 +190,7 @@ class ControlMensualSalida(BaseModel):
     es_previo_inicio: bool = False
     es_primer_periodo: bool = False
     puede_editar_saldo_inicial: bool = False
+    puede_cambiar_inicio: bool = False
     mes_finalizado: bool = False
     mes_anterior_cerrado: bool = True
     mes_anterior_periodo: str | None = None
@@ -212,6 +213,7 @@ class EstadosMesesSalida(BaseModel):
     anio: int
     contabilidad_inicio_anio: int | None = None
     contabilidad_inicio_mes: int | None = None
+    puede_cambiar_inicio: bool = False
     meses: list[EstadoMes]
 
 

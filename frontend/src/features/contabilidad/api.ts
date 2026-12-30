@@ -30,6 +30,13 @@ export function establecerSaldoInicial(datos: SaldoInicial): Promise<ControlMens
   })
 }
 
+export function cambiarInicioContable(datos: SaldoInicial): Promise<ControlMensual> {
+  return api<ControlMensual>('/api/v1/contabilidad/inicio-contable', {
+    metodo: 'PUT',
+    cuerpo: datos,
+  })
+}
+
 export function cerrarMes(datos: DatosCierre): Promise<CierreSalida> {
   return api<CierreSalida>('/api/v1/contabilidad/cierres', { metodo: 'POST', cuerpo: datos })
 }

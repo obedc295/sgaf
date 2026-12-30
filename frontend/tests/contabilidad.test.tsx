@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -54,6 +54,7 @@ function control(parcial: Partial<ControlMensual> = {}): ControlMensual {
     es_previo_inicio: false,
     es_primer_periodo: true,
     puede_editar_saldo_inicial: true,
+    puede_cambiar_inicio: true,
     mes_finalizado: true,
     mes_anterior_cerrado: true,
     mes_anterior_periodo: null,
@@ -68,6 +69,7 @@ const meses = {
   anio: 2026,
   contabilidad_inicio_anio: 2026,
   contabilidad_inicio_mes: 12,
+  puede_cambiar_inicio: true,
   meses: Array.from({ length: 12 }, (_, i) => ({
     anio: 2026,
     mes: i + 1,
@@ -123,6 +125,19 @@ function montar(opciones: Opciones = {}): { llamadas: { url: string; metodo: str
       if (url.includes('/api/v1/contabilidad/saldo-inicial') && metodo === 'POST') {
         const saldo = String((cuerpo as { saldo: string }).saldo)
         controlActual = control({ saldo_inicial: saldo, saldo_final: '5000.00' })
+        return Promise.resolve(new Response(JSON.stringify(controlActual), { status: 200 }))
+      }
+      if (url.includes('/api/v1/contabilidad/inicio-contable') && metodo === 'PUT') {
+        const datos = cuerpo as { anio: number; mes: number; saldo: string }
+        controlActual = control({
+          anio: datos.anio,
+          mes: datos.mes,
+          periodo: `noviembre de ${datos.anio}`,
+          contabilidad_inicio_anio: datos.anio,
+          contabilidad_inicio_mes: datos.mes,
+          saldo_inicial: datos.saldo,
+          saldo_final: datos.saldo,
+        })
         return Promise.resolve(new Response(JSON.stringify(controlActual), { status: 200 }))
       }
       if (url.includes('/api/v1/contabilidad/periodos/') && url.endsWith('/reabrir') && metodo === 'POST') {
@@ -334,5 +349,67 @@ describe('ContabilidadPage (CU-05 control y cierre)', () => {
     expect(screen.getByRole('button', { name: 'Iniciar aquí y guardar saldo' })).toBeInTheDocument()
     expect(screen.queryByText(/Primero debe cerrarse el mes anterior/)).not.toBeInTheDocument()
     expect(screen.getAllByText('Previo al inicio').length).toBe(11)
+  })
+
+  it('permite editar el saldo inicial inline mientras el mes siga abierto y cancelar', async () => {
+    const user = userEvent.setup()
+    const { llamadas } = montar({ controlInicial: control({ saldo_inicial: '5000.00' }) })
+
+    expect(
+      await screen.findByText('Una vez cerrado este mes, el saldo inicial ya no podrá modificarse.'),
+    ).toBeInTheDocument()
+    const botonEditar = screen.getByRole('button', { name: 'Editar saldo inicial' })
+    await user.click(botonEditar)
+
+    const input = screen.getByLabelText('Nuevo saldo inicial')
+    expect(input).toHaveValue('5000.00')
+
+    // Cancelar vuelve a la vista sin enviar petición.
+    await user.clear(input)
+    await user.type(input, '9999.00')
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByLabelText('Nuevo saldo inicial')).not.toBeInTheDocument()
+    expect(
+      llamadas.some((l) => l.url.includes('/api/v1/contabilidad/saldo-inicial') && l.metodo === 'POST'),
+    ).toBe(false)
+
+    // Volver a abrir y guardar cambios.
+    await user.click(screen.getByRole('button', { name: 'Editar saldo inicial' }))
+    const input2 = screen.getByLabelText('Nuevo saldo inicial')
+    await user.clear(input2)
+    await user.type(input2, '6500.00')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(
+      await screen.findByText('Saldo inicial de diciembre de 2026 actualizado.'),
+    ).toBeInTheDocument()
+    const llamada = llamadas.find(
+      (l) => l.url.includes('/api/v1/contabilidad/saldo-inicial') && l.metodo === 'POST',
+    )
+    expect(llamada?.cuerpo).toEqual({ anio: 2026, mes: 12, saldo: '6500.00' })
+  })
+
+  it('permite abrir el modal Cambiar mes de inicio y reubicarlo cuando no hay meses cerrados', async () => {
+    const user = userEvent.setup()
+    const { llamadas } = montar({ controlInicial: control({ saldo_inicial: '5000.00' }) })
+
+    await user.click(await screen.findByRole('button', { name: 'Cambiar mes de inicio' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Cambiar mes de inicio contable' })
+    expect(dialogo).toBeInTheDocument()
+    expect(within(dialogo).getByText('Previo al inicio')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Nuevo mes de inicio'), '11')
+    const inputSaldo = screen.getByLabelText('Saldo inicial del nuevo mes')
+    await user.clear(inputSaldo)
+    await user.type(inputSaldo, '3200.00')
+    await user.click(screen.getByRole('button', { name: 'Confirmar cambio' }))
+
+    expect(
+      await screen.findByText(/Inicio contable actualizado a noviembre de 2026/),
+    ).toBeInTheDocument()
+    const llamada = llamadas.find(
+      (l) => l.url.includes('/api/v1/contabilidad/inicio-contable') && l.metodo === 'PUT',
+    )
+    expect(llamada?.cuerpo).toEqual({ anio: 2026, mes: 11, saldo: '3200.00' })
   })
 })
