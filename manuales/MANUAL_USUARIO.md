@@ -16,7 +16,7 @@ mensualidades, emite recibos, controla la mora, registra los gastos con su
 comprobante y produce los informes financieros.
 
 La primera instalación es para la **Junta Administradora de Agua Potable Aldea
-Guadalajara** (Morocelí, El Paraíso, Honduras), pero el sistema está diseñado
+Guadalajara**, pero el sistema está diseñado
 para varias juntas: cada junta tiene sus propios datos y **ninguna junta puede
 ver la información de otra**.
 
