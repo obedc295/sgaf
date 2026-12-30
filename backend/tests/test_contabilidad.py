@@ -779,7 +779,7 @@ def test_reapertura_controlada_lifo_y_auditoria(
     ).json()
     assert Decimal(str(m2_vista["saldo_inicial"])) == Decimal("700")
 
-    # Con operaciones en M2 (incluso anuladas), no se puede reabrir M1 (409).
+    # Con operaciones vigentes en M2, no se puede reabrir M1 (409).
     egreso_m2 = _crear_egreso(
         cliente,
         headers_teso,
@@ -798,7 +798,33 @@ def test_reapertura_controlada_lifo_y_auditoria(
         == 409
     )
 
-    # Con M2 cerrado, tampoco se puede reabrir M1 (409 LIFO).
+    # Si el único registro en M2 se anula, sí se puede reabrir M1 (200).
+    id_egreso_m2 = egreso_m2.json()["id_egreso"]
+    assert (
+        cliente.post(
+            f"/api/v1/egresos/{id_egreso_m2}/anular",
+            json={"motivo": "Registrado por error en el mes siguiente"},
+            headers=headers_teso,
+        ).status_code
+        == 200
+    )
+    reabierto_con_anulado = cliente.post(
+        f"/api/v1/contabilidad/periodos/{m1[0]}/{m1[1]}/reabrir",
+        json={"motivo": motivo_valido},
+        headers=headers_teso,
+    )
+    assert reabierto_con_anulado.status_code == 200, reabierto_con_anulado.text
+    assert reabierto_con_anulado.json()["estado"] == "ABIERTO"
+
+    # Volver a cerrar M1 y M2: con M2 cerrado, tampoco se puede reabrir M1 (409 LIFO).
+    assert (
+        cliente.post(
+            "/api/v1/contabilidad/cierres",
+            json={"anio": m1[0], "mes": m1[1]},
+            headers=headers_teso,
+        ).status_code
+        == 201
+    )
     assert (
         cliente.post(
             "/api/v1/contabilidad/cierres",

@@ -117,20 +117,30 @@ def _existe_algun_cierre(db: Session, junta_id: int) -> bool:
 
 
 def _tiene_operaciones_periodo(db: Session, junta_id: int, anio: int, mes: int) -> bool:
-    """True si existen ingresos o egresos (vigentes o anulados) en ese período."""
+    """True si existen ingresos o egresos vigentes (no anulados) en ese período."""
     inicio = date(anio, mes, 1)
     fin = date(anio, mes, calendar.monthrange(anio, mes)[1])
     hay_ingreso = db.scalar(
         select(func.count())
         .select_from(Ingreso)
-        .where(Ingreso.junta_id == junta_id, Ingreso.fecha >= inicio, Ingreso.fecha <= fin)
+        .where(
+            Ingreso.junta_id == junta_id,
+            Ingreso.fecha >= inicio,
+            Ingreso.fecha <= fin,
+            Ingreso.anulado_en.is_(None),
+        )
     )
     if hay_ingreso and int(hay_ingreso) > 0:
         return True
     hay_egreso = db.scalar(
         select(func.count())
         .select_from(Egreso)
-        .where(Egreso.junta_id == junta_id, Egreso.fecha >= inicio, Egreso.fecha <= fin)
+        .where(
+            Egreso.junta_id == junta_id,
+            Egreso.fecha >= inicio,
+            Egreso.fecha <= fin,
+            Egreso.anulado_en.is_(None),
+        )
     )
     return bool(hay_egreso and int(hay_egreso) > 0)
 
@@ -727,7 +737,7 @@ def reabrir_mes(
     """Reapertura controlada de un período cerrado (regla LIFO estricta).
 
     Solo procede si el mes siguiente está abierto y no tiene operaciones
-    registradas (vigentes ni anuladas). Registra auditoría obligatoria
+    vigentes registradas (las anuladas se ignoran). Registra auditoría obligatoria
     `REABRIR_PERIODO_CONTABLE`.
     """
     _rango(anio, mes)

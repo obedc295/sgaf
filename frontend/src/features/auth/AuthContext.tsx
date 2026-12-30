@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
 import { api, ErrorApi } from '../../lib/api'
 import { borrarSesion, guardarSesion, leerSesion } from '../../lib/sesion'
 import type { JuntaInfo, LoginRespuesta, SesionInfo, SesionLocal } from '../../lib/tipos'
@@ -44,11 +45,18 @@ function mensajeDeError(e: unknown): string {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useContext(QueryClientContext)
   const [sesion, setSesion] = useState<SesionLocal | null>(() => leerSesion())
   const [junta, setJunta] = useState<JuntaInfo | null>(null)
   const [cargando, setCargando] = useState<boolean>(() => leerSesion() !== null)
   const [error, setError] = useState<string | null>(null)
   const [cambioPasswordPendiente, setCambioPasswordPendiente] = useState(false)
+
+  const limpiarCache = useCallback(async () => {
+    if (!queryClient) return
+    await queryClient.cancelQueries()
+    queryClient.clear()
+  }, [queryClient])
 
   // Rehidrata la junta activa desde el servidor (la junta vive ahí, D-030).
   useEffect(() => {
@@ -64,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (!vivo) return
         borrarSesion()
+        void limpiarCache()
         setSesion(null)
         setJunta(null)
         setCambioPasswordPendiente(false)
@@ -72,11 +81,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       vivo = false
     }
-  }, [sesion])
+  }, [sesion, limpiarCache])
 
-  // Sesión rechazada por el servidor (401): volver a login.
+  // Sesión rechazada por el servidor (401): volver a login y limpiar caché.
   useEffect(() => {
     const al401 = () => {
+      void limpiarCache()
       setSesion(null)
       setJunta(null)
       setCambioPasswordPendiente(false)
@@ -84,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener('sgaf:401', al401)
     return () => window.removeEventListener('sgaf:401', al401)
-  }, [])
+  }, [limpiarCache])
 
   const login = useCallback(async (nombre: string, password: string): Promise<ResultadoLogin> => {
     setError(null)
@@ -103,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           token: r.token,
         })
       }
+      queryClient?.clear()
       guardarSesion(r)
       setSesion(r)
       setJunta(juntaActiva)
@@ -118,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(mensajeDeError(e))
       return { ok: false, variasJuntas: false }
     }
-  }, [])
+  }, [queryClient])
 
   const activarJunta = useCallback(async (juntaId: number) => {
     setError(null)
@@ -143,13 +154,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Si falla, la sesión local se borra de todos modos.
     }
+    await limpiarCache()
     borrarSesion()
     setSesion(null)
     setJunta(null)
     setCambioPasswordPendiente(false)
     setCargando(false)
     setError(null)
-  }, [])
+  }, [limpiarCache])
 
   const limpiarError = useCallback(() => setError(null), [])
 
