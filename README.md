@@ -4,7 +4,7 @@ Sistema modular para la gestión administrativa, operativa y financiera de
 **Juntas Administradoras de Agua Potable**.
 
 La primera instalación es para la **Junta Administradora de Agua Potable Aldea
-Guadalajara** (Morocelí, El Paraíso, Honduras). La arquitectura es **multi-junta**
+Guadalajara**. La arquitectura es **multi-junta**
 desde su concepción: cada junta tiene sus propios datos y el sistema impide el
 acceso cruzado entre juntas.
 
